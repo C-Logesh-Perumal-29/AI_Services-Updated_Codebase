@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2 — Architecture — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html" class="active">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>Architecture &amp; system overview</h1>
+<p class="muted">Module responsibilities and how requests traverse FastAPI into extraction, AI, templates, and workspace folders.</p>
+
+<h2>Runtime stack</h2>
+<ul>
+  <li><strong>Framework:</strong> FastAPI (<code>api/main.py</code> imports app; routes live in <code>api/endpoints.py</code>).</li>
+  <li><strong>Configuration:</strong> Environment-backed constants in <code>config/settings.py</code> (upload roots, model names, JWT secret, metadata base URL, cache TTL, file limits).</li>
+  <li><strong>Sync offload:</strong> Blocking OCR/template work runs in a thread pool from async endpoints (<code>run_in_executor</code>) where implemented.</li>
+</ul>
+
+<h2>Primary modules</h2>
+<table>
+  <tr><th>Path</th><th>Role</th></tr>
+  <tr><td><code>api/endpoints.py</code></td><td>All HTTP routes: single-file extract*, batch JOBID handlers, folder processor, metrics, template listing/detail helpers.</td></tr>
+  <tr><td><code>api/dependencies.py</code></td><td><code>HTTPBearer</code> + <code>get_validated_auth_token</code> wraps JWT verification (<code>utils/auth.py</code> + <code>AUTH_TOKEN_SECRET_KEY</code>).</td></tr>
+  <tr><td><code>services/batch_processor.py</code></td><td><code>process_jobid</code>: reads <code>Input.json</code>, walks uploads tree, calls per-file extraction, aggregates batch JSON, manages TextData paths and failureCases branching.</td></tr>
+  <tr><td><code>services/ai/ai_service.py</code></td><td>OpenAI-compatible client: <code>extract_with_ai</code> (vision OCR), summarization, document-type detection, structured JSON extraction helpers.</td></tr>
+  <tr><td><code>services/extraction/processor.py</code></td><td><code>process_pdf_hybrid</code>, <code>process_pdf_hybrid_enhanced</code>, <code>process_docx_hybrid</code>, <code>process_file</code> orchestration.</td></tr>
+  <tr><td><code>services/extraction/pdf_extractor.py</code></td><td>Native PDF text via Pdfium, full-document AI path, page-level hybrid, enhanced hybrid with embedded images; weighted accuracy.</td></tr>
+  <tr><td><code>services/extraction/docx_extractor.py</code></td><td><code>python-docx</code> paragraphs/tables + <code>docx2txt</code>-unpack embedded images → <code>extract_with_ai</code>; weighted accuracy.</td></tr>
+  <tr><td><code>services/extraction/image_extractor.py</code></td><td><code>process_image_hybrid</code> → vision OCR; TIFF multipage and GIF first-frame handling.</td></tr>
+  <tr><td><code>services/template/template_manager.py</code></td><td>Caches doc types/indices from DocMetadata client; <code>load_templates</code>; TTL via <code>TEMPLATE_CACHE_TTL</code>.</td></tr>
+  <tr><td><code>services/api_client/doc_metadata_client.py</code></td><td>REST calls to <code>getdocTypes</code> and <code>getDocTypeIndices</code> with caller Bearer token.</td></tr>
+  <tr><td><code>models/schemas.py</code></td><td>Pydantic request/response models (<code>ExtractionResponse</code>, batch payloads, Input schema).</td></tr>
+  <tr><td><code>utils/*</code></td><td>Accuracy scoring (<code>accuracy.py</code>), JWT helpers (<code>auth.py</code>), validation (<code>validation_utils.py</code>), logging CSV helpers (<code>logging_utils.py</code>), images/docx/file/token utilities.</td></tr>
+  <tr><td><code>config/settings.py</code></td><td><code>UPLOADS_FOLDER</code>, <code>INPUT_JSON_FILES_FOLDER</code>, <code>FAILURE_CASES_FOLDER</code>, model endpoints, limits, secrets.</td></tr>
+</table>
+
+<h2>Component diagram</h2>
+<div class="mermaid">
+flowchart TB
+  subgraph api_layer [API layer]
+    EP[endpoints.py]
+    DEP[dependencies.py JWT]
+  end
+  subgraph services_layer [Services]
+    BP[batch_processor.py]
+    PROC[extraction/processor.py]
+    PDF[pdf_extractor.py]
+    DOCX[docx_extractor.py]
+    IMG[image_extractor.py]
+    AI[ai_service.py]
+    TM[template_manager.py]
+    DMC[doc_metadata_client.py]
+  end
+  subgraph utils_layer [Utils & config]
+    ACC[accuracy.py]
+    CFG[config/settings.py]
+  end
+  EXT[(External LLM API)]
+  META[(Doc metadata REST)]
+
+  EP --> DEP
+  EP --> PROC
+  EP --> BP
+  EP --> AI
+  EP --> TM
+  BP --> PROC
+  BP --> AI
+  BP --> TM
+  PROC --> PDF
+  PROC --> DOCX
+  PROC --> IMG
+  PDF --> AI
+  DOCX --> AI
+  IMG --> AI
+  TM --> DMC
+  DMC --> META
+  AI --> EXT
+  PROC --> ACC
+  DOCX --> ACC
+  PDF --> ACC
+  EP --> CFG
+  BP --> CFG
+  TM --> CFG
+</div>
+
+<h2>Data boundaries</h2>
+<table>
+  <tr><th>Artifact</th><th>Location (default)</th></tr>
+  <tr><td>Uploaded JOBID trees</td><td><code>UPLOADS_FOLDER</code> → <code>app/data/Workspaces/uploads/&lt;domain&gt;/&lt;jobid&gt;/</code></td></tr>
+  <tr><td>Batch JSON outputs</td><td><code>INPUT_JSON_FILES_FOLDER</code> → <code>.../inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code></td></tr>
+  <tr><td>Template validation failures</td><td><code>FAILURE_CASES_FOLDER</code> under rules described in batch docs</td></tr>
+  <tr><td>Per-file extracted text (batch)</td><td><code>&lt;jobid&gt;/TextData/</code> (mirrors subfolders when <code>hasSubFolder</code>)</td></tr>
+</table>
+
+<div class="callout ok"><strong>Navigation:</strong> For step-by-step OCR routing see guide <strong>3 — OCR pipeline</strong>. For JWT and metadata URLs see <strong>7 — Templates &amp; auth</strong>.</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

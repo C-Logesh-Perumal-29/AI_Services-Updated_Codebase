@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10 — Compression, Tokens &amp; DOCX (Detailed) — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html" class="active">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>10 — Image compression, tokens, and DOCX (detailed)</h1>
+<p class="muted">Compression applies to <strong>vision OCR</strong> (<code>extract_with_ai</code>), not to native PDF/DOCX text extraction. Original files on disk are never overwritten.</p>
+
+<h2>1. Why compression exists</h2>
+<ol>
+  <li><strong>Upload limit</strong> — API rejects files above <code>MAX_FILE_SIZE_MB</code> before processing.</li>
+  <li><strong>Vision API payload</strong> — Images are base64-encoded and sent in the chat request; large images cause “payload too large” or token/context errors.</li>
+  <li><strong>Retries</strong> — On failure, smaller copies are generated automatically.</li>
+</ol>
+
+<h2>2. Standard compression (<code>utils/image_utils.py</code> → <code>compress_image</code>)</h2>
+
+<h3>2.1 When it runs</h3>
+<ul>
+  <li>Called from <code>ai_service.extract_with_ai</code> when file size &gt; 2 MB (and on payload-too-large retry at 1 MB).</li>
+  <li>Can be called with custom <code>max_size_mb</code> and <code>quality</code>.</li>
+</ul>
+
+<h3>2.2 Algorithm (step by step)</h3>
+<table>
+  <tr><th>Step</th><th>Action</th></tr>
+  <tr><td>1</td><td>Open image with Pillow. For TIFF/GIF, use first page/frame only (<code>seek(0)</code>).</td></tr>
+  <tr><td>2</td><td>If mode is RGBA, LA, or P → flatten to RGB on white background (JPEG cannot store alpha).</td></tr>
+  <tr><td>3</td><td>Measure file size on disk. If ≤ <code>max_size_mb</code> (default <strong>5</strong> MB), return <strong>original path unchanged</strong>.</td></tr>
+  <tr><td>4</td><td>If longest side &gt; <strong>3000</strong> px → resize proportionally (LANCZOS).</td></tr>
+  <tr><td>5</td><td>Write new file: <code>{basename}_compressed_{unix_timestamp}.jpg</code></td></tr>
+  <tr><td>6</td><td><strong>Quality loop:</strong> Save JPEG at <code>quality</code> (default 85), decrease by 10 until file ≤ cap OR quality would drop below 20.</td></tr>
+  <tr><td>7</td><td><strong>Resize loop:</strong> If still too large, scale image by 0.8, 0.7, … down to 0.3, each save at quality 60, until under cap.</td></tr>
+  <tr><td>8</td><td>Return path to compressed file (or last attempt if still over cap — logged as warning).</td></tr>
+</table>
+
+<h3>2.3 Example</h3>
+<pre>Input:  scan.png  8.2 MB  4000×3000 RGBA
+Step 4:  resize → 3000×2250
+Step 6:  quality 85 → 3.1 MB; quality 75 → 2.0 MB  ✓ under 5 MB cap
+Output: scan_compressed_1715779200.jpg</pre>
+
+<h2>3. Aggressive compression (<code>compress_image_aggressive</code>)</h2>
+<table>
+  <tr><th>Parameter</th><th>Default</th><th>Purpose</th></tr>
+  <tr><td><code>max_dimension</code></td><td>1500 px</td><td>Hard cap on longest side</td></tr>
+  <tr><td><code>quality</code></td><td>50</td><td>Single JPEG save (no quality loop)</td></tr>
+</table>
+<p>Output filename: <code>{basename}_aggressive_{timestamp}.jpg</code>. Same RGB flattening as standard.</p>
+
+<h2>4. Full vision OCR path (<code>extract_with_ai</code>) — decision tree</h2>
+<div class="mermaid">
+flowchart TD
+  START[Read image from disk] --> S1{File size &gt; 2 MB?}
+  S1 -->|yes| C1[compress_image max 2MB quality 70]
+  S1 -->|no| B64[Base64 encode]
+  C1 --> B64
+  B64 --> S2{Base64 size &gt; 3 MB?}
+  S2 -->|yes| C2[compress_image_aggressive dim 2000 q60]
+  S2 -->|no| API[POST chat.completions vision]
+  C2 --> B64b[Re-encode base64]
+  B64b --> API
+  API --> OK{Success?}
+  OK -->|yes| PARSE[Parse CONFIDENCE + text]
+  OK -->|payload too large| R1[compress_image max 1MB q60 retry]
+  OK -->|token limit| R2[compress_image_aggressive 1500/1200/1000 q 50/40/30]
+  OK -->|timeout| R3[sleep and retry up to 2 attempts]
+  R1 --> API
+  R2 --> API
+  PARSE --> CLEAN[Delete temp compressed files]
+</div>
+
+<h3>4.1 Threshold table (vision OCR only)</h3>
+<table>
+  <tr><th>Trigger</th><th>Function</th><th>Parameters</th></tr>
+  <tr><td>File &gt; 2 MB before encode</td><td><code>compress_image</code></td><td><code>max_size_mb=2</code>, <code>quality=70</code></td></tr>
+  <tr><td>Base64 &gt; 3 MB after encode</td><td><code>compress_image_aggressive</code></td><td><code>max_dimension=2000</code>, <code>quality=60</code></td></tr>
+  <tr><td>API “payload too large”</td><td><code>compress_image</code></td><td><code>max_size_mb=1</code>, <code>quality=60</code></td></tr>
+  <tr><td>Token / context limit (retry 1–3)</td><td><code>compress_image_aggressive</code></td><td>dim <strong>1500 → 1200 → 1000</strong>, quality <strong>50 → 40 → 30</strong></td></tr>
+</table>
+
+<h3>4.2 API call settings (after compression)</h3>
+<ul>
+  <li>Image sent as <code>data:image/png;base64,...</code> first; after token retry may switch to <code>image/jpeg</code>.</li>
+  <li><code>max_tokens=4000</code>, <code>temperature=0.1</code>, <code>timeout=180</code> seconds per OCR call.</li>
+  <li>Max <strong>2</strong> attempts (<code>max_retries = 2</code>) for the whole function.</li>
+</ul>
+
+<h3>4.3 Cleanup</h3>
+<p>Paths in <code>compressed_images_to_cleanup</code> are deleted after success or final failure. The original upload/scanned file is never deleted by compression logic.</p>
+
+<div class="callout warn">
+  <strong>Important:</strong> Compression reduces vision tokens and upload size; it can also reduce OCR accuracy on small text (designation, PF numbers). That is a trade-off, not a bug in the compression math.
+</div>
+
+<h2>5. Token handling (<code>utils/token_utils.py</code>)</h2>
+<h3>5.1 Encoding</h3>
+<p><code>get_token_encoding()</code> in <code>config/settings.py</code> caches <strong>tiktoken</strong> <code>cl100k_base</code> (GPT-4–family compatible).</p>
+
+<h3>5.2 Chunking for LLM (<code>split_text_into_chunks</code>)</h3>
+<ol>
+  <li>Count tokens with tiktoken; if ≤ limit → single chunk.</li>
+  <li>Split on <code>\n\n</code> (paragraphs), then sentences (<code>.!?+</code>), keeping chunks under limit.</li>
+  <li>Fallback: ~3 chars/token character windows if tiktoken fails.</li>
+</ol>
+<p>Used by: <code>extract_structured_data</code>, <code>detect_document_type</code> (first chunk only if over <code>DYNAMIC_EXTRACTED_TEXT_LIMIT</code>), summarization.</p>
+
+<h3>5.3 Chunk budget (from .env)</h3>
+<pre>MODEL_MAX_TOKENS=20000          # model context ceiling
+DYNAMIC_EXTRACTED_TEXT_LIMIT=18000  # max text tokens per chunk input
+PROMPT_RESERVE_TOKENS=2000      # reserved for prompt + completion headroom</pre>
+<p>Structured extraction computes per-chunk limit via <code>_compute_chunk_token_limit</code> in <code>ai_service.py</code> (prompt template size + <code>max_tokens</code> for output).</p>
+
+<h3>5.4 Merging chunk results</h3>
+<p><code>merge_extraction_results</code>: for duplicate keys, later non-null wins; lists are concatenated.</p>
+
+<h2>6. DOCX extraction libraries</h2>
+<table>
+  <tr><th>Library</th><th>Role</th><th>Code location</th></tr>
+  <tr><td><strong>python-docx</strong></td><td>Read paragraphs and table cells (native text)</td><td><code>docx_extractor.py</code> — <code>Document(docx_path)</code></td></tr>
+  <tr><td><strong>docx2txt</strong></td><td>Unpack embedded images to temp folder</td><td><code>docx2txt.process(docx_path, temp_dir)</code></td></tr>
+  <tr><td><strong>Pillow + extract_with_ai</strong></td><td>OCR each embedded image (up to <code>EMBEDDED_IMAGE_COUNT</code>)</td><td>Same hybrid path as standalone images</td></tr>
+</table>
+<p>Final DOCX text = native paragraphs/tables + <code>[Image: filename]\n{ocr text}</code> blocks. Weighted accuracy = native heuristic × native char weight + AI confidence × AI char weight.</p>
+
+<h2>7. What compression does NOT affect</h2>
+<ul>
+  <li>Native PDF text via <strong>pypdfium2</strong></li>
+  <li>Batch <code>MAX_FILE_SIZE_MB</code> check (full original file size)</li>
+  <li>Files saved under <code>TextData/</code> (text output only)</li>
+</ul>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

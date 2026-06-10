@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>5 — Single-file API — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html" class="active">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>Single-file API reference</h1>
+<p class="muted">Multipart upload endpoints defined in <code>api/endpoints.py</code>; response models in <code>models/schemas.py</code>.</p>
+
+<h2>POST endpoints accepting multipart file upload</h2>
+<table>
+  <tr><th>Route</th><th>Form fields</th><th>Auth</th></tr>
+  <tr><td><code>POST /extract-text</code></td><td><code>file</code> — required (<code>UploadFile</code>)</td><td>None</td></tr>
+  <tr><td><code>POST /extract-template</code></td><td><code>file</code> — required; optional query <code>document_type</code> string</td><td>Bearer JWT (<code>Depends(get_validated_auth_token)</code>)</td></tr>
+  <tr><td><code>POST /extract-summary</code></td><td><code>file</code> — required</td><td>None</td></tr>
+</table>
+<p>All three validate filename presence, length ≤255, forbidden characters <code>&lt; &gt; : " | ? * \ /</code>, extension present, extension allowed, size ≤ <code>MAX_FILE_SIZE_MB</code>, and non-zero byte length before writing to a temp directory under <code>tempfile.mkdtemp()</code>.</p>
+
+<h2>Allowed extensions</h2>
+<p>Identical list hard-coded per endpoint:</p>
+<pre>pdf, docx, jpg, jpeg, png, bmp, gif, webp, tif, tiff</pre>
+<p>Comparison uses the substring after the final dot, lower-cased (<code>filename.rsplit('.', 1)[-1].lower()</code>).</p>
+
+<h2><code>ExtractionResponse</code> (<code>models/schemas.py</code>)</h2>
+<p>Model uses <code>exclude_none=True</code> and <code>exclude_unset=True</code>; absent optional keys are omitted from JSON.</p>
+<table>
+  <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+  <tr><td><code>success</code></td><td>bool</td><td><strong>false</strong> still returned with HTTP <strong>200</strong> for operational/validation failures on these routes (see <code>_extraction_failure_response</code>).</td></tr>
+  <tr><td><code>filename</code></td><td>str</td><td>Original upload name or <code>unknown</code> on early failures.</td></tr>
+  <tr><td><code>text</code></td><td>str</td><td>Extracted transcript; may hold bracketed error strings when OCR fails detection inside extractor.</td></tr>
+  <tr><td><code>accuracy</code></td><td>float</td><td>0–100 style score from hybrid/native pipeline.</td></tr>
+  <tr><td><code>timestamp</code></td><td>str</td><td>ISO timestamp string.</td></tr>
+  <tr><td><code>message</code></td><td>str?</td><td>Human-readable success or machine-prefixed error (<code>FILE_TOO_LARGE:</code>, etc.).</td></tr>
+  <tr><td><code>document_type</code></td><td>str?</td><td>Template route: detected or supplied type.</td></tr>
+  <tr><td><code>structured_data</code></td><td>object?</td><td>Template route: key/value map. When <code>EMPTY_FIELD_HANDLING=true</code> in <code>.env</code>, empty/unmapped keys are omitted; when <code>false</code>, all template keys appear (empty string if not mapped).</td></tr>
+  <tr><td><code>template_detection_confidence</code></td><td>float?</td><td>Template route detection confidence.</td></tr>
+  <tr><td><code>summary</code></td><td>str?</td><td><code>/extract-summary</code> only.</td></tr>
+  <tr><td><code>validation_passed</code></td><td>bool?</td><td>Template route when validator runs.</td></tr>
+  <tr><td><code>missing_required_keys</code></td><td>str[]?</td><td>Template validation gap list.</td></tr>
+  <tr><td><code>validation_details</code></td><td>object?</td><td>Extra validation breakdown.</td></tr>
+  <tr><td><code>method</code></td><td>str?</td><td>e.g. Native, AI, Hybrid, DOCX Hybrid, AI OCR — populated where handler sets it.</td></tr>
+  <tr><td><code>time_taken</code></td><td>float?</td><td>Legacy timing field; newer code prefers the fields below.</td></tr>
+  <tr><td><code>char_count</code></td><td>int?</td><td>Where computed.</td></tr>
+  <tr><td><code>word_count</code></td><td>int?</td><td>Where computed.</td></tr>
+  <tr><td><code>extractiontimetaken</code></td><td>float?</td><td>OCR/text stage seconds (<code>/extract-text</code>, <code>/extract-summary</code> paths).</td></tr>
+  <tr><td><code>summarytimetaken</code></td><td>float?</td><td>Summarizer duration (<code>/extract-summary</code>).</td></tr>
+  <tr><td><code>totaltimetaken</code></td><td>float?</td><td>Wall time for request.</td></tr>
+</table>
+
+<div class="callout ok"><strong>HTTP semantics:</strong> Normal validation/extractor failures respond with status <strong>200</strong> and <code>success: false</code>; inspect <code>message</code>. True HTTP <strong>401</strong> applies only when Bearer validation fails on secured routes (template upload). Rare infrastructure failures may still surface as 5xx per handler.</div>
+
+<h2>Processing routing (after upload)</h2>
+<div class="mermaid">
+flowchart TD
+  U[Multipart upload saved to temp path]
+  E{extension}
+  U --> E
+  E -->|pdf| PE[process_pdf_hybrid_enhanced]
+  E -->|docx| DX[process_docx_hybrid]
+  E -->|image| IM[process_image_hybrid]
+  PE --> R[Build ExtractionResponse]
+  DX --> R
+  IM --> R
+</div>
+
+<h2>Authentication summary (multipart routes)</h2>
+<table>
+  <tr><th>Endpoint</th><th>Bearer required?</th></tr>
+  <tr><td><code>/extract-text</code></td><td>No</td></tr>
+  <tr><td><code>/extract-summary</code></td><td>No</td></tr>
+  <tr><td><code>/extract-template</code></td><td><strong>Yes</strong></td></tr>
+</table>
+<p>Other POST routes such as <code>/batch/process-folder</code> accept JSON bodies (not multipart file) but still require JWT — see guide 7.</p>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11 — Libraries, Licensing &amp; Dependencies — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html" class="active">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>11 — Libraries, licensing, and dependencies</h1>
+<p class="muted">Pinned versions from <code>requirements.txt</code> at repository root. License labels below are the <strong>typical</strong> SPDX-style classification for each upstream project as commonly stated on PyPI or the project repository — verify for your compliance process before redistribution or SaaS deployment.</p>
+
+<table>
+  <tr><th>Package</th><th>Version pin</th><th>Typical license</th><th>Role in this codebase (summary)</th></tr>
+  <tr><td>pdf2image</td><td>==1.17.0</td><td>MIT</td><td>Rasterizes PDF pages to images. Requires <strong>Poppler</strong> utilities installed and on <code>PATH</code> (platform packages such as <code>poppler-utils</code> on Linux or Poppler for Windows).</td></tr>
+  <tr><td>Pillow</td><td>==11.3.0</td><td>HPND (PIL-derived)</td><td>Image open, resize, and JPEG compression (<code>utils/image_utils.py</code>).</td></tr>
+  <tr><td>requests</td><td>==2.32.5</td><td>Apache-2.0</td><td>HTTP client for integrations.</td></tr>
+  <tr><td>python-docx</td><td>==1.2.0</td><td>MIT</td><td>DOCX object model (<code>services/extraction/docx_extractor.py</code>).</td></tr>
+  <tr><td>docx2pdf</td><td>==0.1.8</td><td>MIT</td><td>DOCX→PDF via Microsoft Word automation where that path is enabled.</td></tr>
+  <tr><td>pywin32</td><td>==311</td><td>BSD-style / PSF (see project)</td><td><strong>Windows-only</strong> COM support; pairs with <code>docx2pdf</code>. Linux deployments typically omit or replace this workflow.</td></tr>
+  <tr><td>ollama</td><td>==0.6.0</td><td>MIT</td><td>Optional local LLM client if configured to call Ollama.</td></tr>
+  <tr><td>pypdfium2</td><td>&gt;=5.0.0</td><td>Apache-2.0 / BSD-style</td><td>PDF rendering via PDFium bindings (license detail per wheel/vendor policy).</td></tr>
+  <tr><td>openai</td><td>==2.14.0</td><td>Apache-2.0</td><td>OpenAI-compatible SDK for chat and vision completions. <strong>Not</strong> a dedicated OCR engine — “OCR” here is implemented by sending images to a vision-capable model through this SDK.</td></tr>
+  <tr><td>docx2txt</td><td>==0.9</td><td>MIT</td><td>DOCX plain-text extraction helper.</td></tr>
+  <tr><td>tiktoken</td><td>==0.12.0</td><td>MIT</td><td>Tokenization for counting and chunking (<code>cl100k_base</code>).</td></tr>
+  <tr><td>pydantic</td><td>==2.12.0</td><td>MIT</td><td>Data validation and API schemas.</td></tr>
+  <tr><td>fastapi</td><td>==0.119.0</td><td>MIT</td><td>Web framework and OpenAPI.</td></tr>
+  <tr><td>uvicorn</td><td>==0.37.0</td><td>BSD-3-Clause</td><td>ASGI server.</td></tr>
+  <tr><td>python-multipart</td><td>==0.0.20</td><td>Apache-2.0</td><td>Multipart form uploads.</td></tr>
+  <tr><td>python-dotenv</td><td>==1.1.1</td><td>BSD-3-Clause</td><td>Loads <code>.env</code> in <code>config/settings.py</code>.</td></tr>
+  <tr><td>PyJWT</td><td>&gt;=2.0.0</td><td>MIT</td><td>JWT validation for authenticated template routes.</td></tr>
+</table>
+
+<h2>System dependencies not in pip</h2>
+<ul>
+  <li><strong>Poppler:</strong> Required for <code>pdf2image</code> to convert PDF pages to PIL images. Without it, PDF-to-image paths fail at runtime when that code path executes.</li>
+  <li><strong>Microsoft Word (optional path):</strong> Some DOCX-to-PDF flows assume Word is available when using <code>docx2pdf</code> on Windows.</li>
+</ul>
+
+<div class="mermaid">
+flowchart TB
+  subgraph pip["requirements.txt"]
+    A[FastAPI / Uvicorn]
+    B[OpenAI SDK]
+    C[pdf2image + Pillow]
+    D[DOCX stack]
+  end
+  subgraph host["Host OS"]
+    P[Poppler]
+    W[Word + pywin32 optional]
+  end
+  C --> P
+  D --> W
+  B --> V[Vision LLM API]
+</div>
+
+<div class="callout ok">
+  <strong>Reminder:</strong> The <code>openai</code> package is a client; your deployment still needs a reachable inference endpoint (<code>BASE_URL</code> / <code>MODEL</code>) that supports the modalities you use (text + images for hybrid OCR).
+</div>
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

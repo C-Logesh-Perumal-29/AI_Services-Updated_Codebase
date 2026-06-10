@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>13 — Production Readiness Summary — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html" class="active">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>13 — Production readiness summary</h1>
+<p class="muted">Honest assessment from current code behavior — not a marketing checklist.</p>
+
+<h2>Schema validation versus ground truth</h2>
+<p><code>validate_required_keys</code> only verifies that template-marked <strong>required</strong> fields exist in <code>structured_data</code> with non-empty values after name normalization. It does <em>not</em> validate amounts, dates, or business rules against source documents. A salary slip could pass with wrong PF or gross pay if those strings are non-empty. For production financial or compliance use, plan a separate <strong>accuracy / reconciliation</strong> layer (human review, double-keying samples, or rule engines on numeric fields).</p>
+
+<h2>OCR and model errors</h2>
+<p>“OCR” in this stack is primarily <strong>vision LLM inference</strong> (multimodal chat), not a deterministic engine. Expect occasional misreads, dropped lines, and layout confusion — especially on scans, stamps, and low-contrast regions. Compression before inference trades fidelity for throughput and token limits. Production SLAs should assume error rates unless you measure them on your document mix.</p>
+
+<h2>Authentication surface</h2>
+<p>Per the API index, <strong>template-oriented</strong> operations (single <code>/extract-template</code>, batch <code>/extract-template/{jobid}</code>, <code>/batch/process-folder</code>, and template listing routes) expect a <strong>Bearer JWT</strong> validated with <code>AUTH_TOKEN_SECRET_KEY</code>. Public endpoints such as <code>/extract-text</code>, <code>/extract-summary</code>, and batch text extraction omit that gate. If deployment requires every extraction private, you must add middleware or reverse-proxy auth — the codebase does not uniformly authenticate all routes.</p>
+
+<h2>Operational checklist (before prod)</h2>
+<ul>
+  <li><strong>Secrets:</strong> Rotate <code>API_KEY</code>, <code>AUTH_TOKEN_SECRET_KEY</code>; never commit <code>.env</code>.</li>
+  <li><strong>CORS:</strong> Avoid <code>*</code> in production; set explicit origins (<code>settings.py</code> warns on wildcard).</li>
+  <li><strong>Dependencies:</strong> Install <strong>Poppler</strong> wherever <code>pdf2image</code> runs; confirm DOCX/Word paths if you rely on <code>docx2pdf</code>.</li>
+  <li><strong>External services:</strong> <code>DOC_METADATA_SERVICE_BASE_URL</code> (US: <code>http://3.151.229.56:8096</code>) must be highly available; template validation degrades without tokens.</li>
+  <li><strong>Status API:</strong> For batch progress, set <code>AIP_STATUS_URL=http://3.151.229.56:3000</code> and <code>STATUS_REPORTING_ENABLED=true</code> — see <a href="14_STATUS_API_FUNCTIONALITY.html">doc 14</a>.</li>
+  <li><strong>Logging:</strong> Plan rotation and retention for <code>LOG_FILE</code>; disk can grow quickly under load.</li>
+  <li><strong>Metrics CSV:</strong> Confirm where <code>extraction_history.csv</code> lands (logging writes relative to CWD; <code>/metrics</code> reads project root — see doc 12). Unify paths or ingest logs into a real metrics stack.</li>
+  <li><strong>Rate limits and cost:</strong> Vision calls are expensive; implement client-side throttling and budgets.</li>
+  <li><strong>Health:</strong> <code>/health</code> checks model and base URL configuration — wire probes to it.</li>
+</ul>
+
+<h2>What to fix or extend for stronger prod readiness</h2>
+<ul>
+  <li><strong>Accuracy validation:</strong> Build a labeled evaluation set per document type; track precision/recall on fields, not only “required key present.”</li>
+  <li><strong>PF and salary-slip fields:</strong> Domain-specific numerics (PF, ESI, allowances) need explicit parsing and sanity checks — do not rely on LLM mapping alone for payroll compliance narratives.</li>
+  <li><strong>Monitoring:</strong> Export structured traces or ship logs to ELK, Datadog, or CloudWatch; <code>/metrics</code> is CSV-summarized history, not real-time RED metrics.</li>
+  <li><strong>Idempotency and JOBID hygiene:</strong> Validate concurrent batch writes under <code>app/data/Workspaces</code> with your storage backend (NFS locking, object storage migration).</li>
+  <li><strong>Auth coverage decision:</strong> Document and enforce whether anonymous extraction is acceptable for your threat model.</li>
+</ul>
+
+<div class="mermaid">
+flowchart TB
+  U[Untrusted documents] --> E[Extract + LLM map]
+  E --> V[Required-key validation]
+  V -->|pass| W[Still wrong value possible]
+  V -->|fail| R[Rework / failureCases]
+  E --> M[Need dedicated accuracy QA]
+</div>
+
+<div class="callout ok">
+  <strong>Bottom line:</strong> The service is suitable for controlled pilots once infrastructure and secrets are solid; treating validation as “production proof” of financial or legal field correctness would be premature without additional measurement and domain rules — especially for complex slips (PF lines, cumulative totals, multilingual layouts).
+</div>
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

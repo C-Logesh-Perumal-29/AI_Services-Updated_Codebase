@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>14 — Status API Functionality — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "default" });</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html" class="active">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>14 — AIP Status API functionality</h1>
+<p class="muted">
+  How LP-AI-SERVICES reports batch extract-template progress to an external <strong>AIP Status Service</strong>.
+  Scope: <code>POST /batch/extract-template/{jobid}</code> only. Other batch routes and single-file APIs do <strong>not</strong> emit status events.
+</p>
+
+<div class="callout ok">
+  <strong>Related docs:</strong> Batch JOBID flow → <a href="6_BATCH_PROCESSING_API_REFERENCE.html">doc 6</a>.
+  Environment variables → <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">doc 8</a>.
+  Postman walkthrough → <code>docs/status-api-integration-guide.html</code>.
+</div>
+
+<ul class="toc">
+  <li><a href="#overview">1. What the Status API is (and is not)</a></li>
+  <li><a href="#architecture">2. Architecture — how status is tracked and updated</a></li>
+  <li><a href="#config">3. Configuration</a></li>
+  <li><a href="#sequence">4. End-to-end flow</a></li>
+  <li><a href="#methods">5. Internal code flow</a></li>
+  <li><a href="#timeline">6. Pipeline timeline</a></li>
+  <li><a href="#events">7. All status events</a></li>
+  <li><a href="#http">8. HTTP contract</a></li>
+  <li><a href="#errors">9. Error handling</a></li>
+  <li><a href="#perf">10. Performance</a></li>
+  <li><a href="#files">11. Source file map</a></li>
+  <li><a href="#testing">12. Local testing</a></li>
+</ul>
+
+<h2 id="overview">1. What the Status API is (and is not)</h2>
+<table>
+  <tr><th>API</th><th>HTTP method</th><th>Who hosts</th><th>Who calls it</th><th>Purpose</th></tr>
+  <tr>
+    <td><strong>LP-AI batch extract-template</strong></td>
+    <td><code>POST</code></td>
+    <td>LP-AI FastAPI (port 8000)</td>
+    <td>You / CV_Insight / orchestrator</td>
+    <td>Run OCR + template mapping; returns <code>BatchExtractTemplateResponse</code> with document indices</td>
+  </tr>
+  <tr>
+    <td><strong>AIP Status</strong></td>
+    <td><code>POST</code></td>
+    <td>External Status Service (e.g. port 3000)</td>
+    <td><strong>LP-AI automatically</strong> during batch</td>
+    <td>Progress events; small JSON acknowledgment</td>
+  </tr>
+</table>
+<div class="callout warn">
+  <strong>Do not confuse the two responses.</strong> The batch endpoint returns extraction results (<code>DocumentsFile.documents[]</code>).
+  The status endpoint receives lightweight progress events. LP-AI only <em>sends</em> status — it does not implement a status store or <code>GET</code> API for clients.
+</div>
+
+<h2 id="architecture">2. Architecture — how status is tracked and updated</h2>
+<p>
+  LP-AI uses a <strong>layered, hook-based outbound reporting</strong> design. It does <strong>not</strong> maintain an internal job-status database,
+  in-memory progress registry, or polling loop. On each pipeline milestone it builds a JSON event and <strong>POST</strong>s it to your external AIP Status Service.
+  That external service is the <strong>source of truth</strong> for “current status” — LP-AI only sends updates.
+</p>
+
+<h3>2a. Design pattern (one sentence)</h3>
+<p class="muted">
+  <strong>Instrument the batch pipeline → facade + feature flag → fail-safe HTTP client → external store.</strong>
+</p>
+
+<div class="mermaid">
+flowchart TB
+  subgraph hooks [Hook layer — where work happens]
+    EP[api/endpoints.py]
+    BP[services/batch_processor.py]
+  end
+
+  subgraph status_pkg [Status package — 4 layers]
+    L1[status_constants.py<br/>ServiceName + BatchStatus enums]
+    L2[status_context.py<br/>StatusContext via contextvars]
+    L3[status_reporter.py<br/>report_batch_status / report_from_context]
+    L4[status_client.py<br/>StatusClient POST + report_status_safe]
+  end
+
+  subgraph external [External]
+    SVC[AIP Status Service<br/>stores and serves status to UI]
+  end
+
+  EP --> BP
+  BP -->|milestone reached| L3
+  L3 --> L1
+  L3 --> L2
+  L3 --> L4
+  L4 -->|POST /api/status| SVC
+</div>
+
+<h3>2b. Layer responsibilities (module split)</h3>
+<table>
+  <tr><th>Layer</th><th>File</th><th>Responsibility</th></tr>
+  <tr>
+    <td><strong>1. Vocabulary</strong></td>
+    <td><code>services/status_constants.py</code></td>
+    <td><code>ServiceName</code> and <code>BatchStatus</code> enums — allowed strings for <code>serviceName</code> and <code>status</code> in JSON</td>
+  </tr>
+  <tr>
+    <td><strong>2. Job context</strong></td>
+    <td><code>services/status_context.py</code></td>
+    <td><code>StatusContext</code> (<code>jobid</code>, <code>domain</code>) stored in a <code>contextvars.ContextVar</code> for nested calls</td>
+  </tr>
+  <tr>
+    <td><strong>3. Facade</strong></td>
+    <td><code>services/status_reporter.py</code></td>
+    <td>Public API for the rest of the app: checks <code>STATUS_REPORTING_ENABLED</code>, then delegates to the client</td>
+  </tr>
+  <tr>
+    <td><strong>4. Transport</strong></td>
+    <td><code>services/api_client/status_client.py</code></td>
+    <td>Builds payload, <code>requests.Session.post</code>, singleton client, <code>report_status_safe()</code> swallows errors</td>
+  </tr>
+  <tr>
+    <td><strong>5. Hooks</strong></td>
+    <td><code>batch_processor.py</code>, <code>endpoints.py</code></td>
+    <td>Thin calls at real pipeline points (OCR done, keys mapped, job complete, handler errors)</td>
+  </tr>
+</table>
+<p>
+  This is separation <strong>by technical responsibility</strong> (constants / context / API / HTTP), not “one Python package per microservice.”
+</p>
+
+<h3>2c. What <code>serviceName</code> means (important)</h3>
+<div class="callout warn">
+  Values like <code>ExtractionService</code>, <code>MappingService</code>, and <code>ValidationService</code> are
+  <strong>logical labels in the JSON payload</strong> — they name which <em>stage</em> reported the event.
+  They are <strong>not</strong> separate running services or independent Python modules in this repo.
+  All batch work still runs inside <code>BatchProcessor</code> in <code>batch_processor.py</code>.
+</div>
+
+<h3>2d. How a status “update” happens (step by step)</h3>
+<div class="mermaid">
+flowchart LR
+  A[Pipeline milestone<br/>e.g. OCR finished] --> B{STATUS_REPORTING_ENABLED?}
+  B -->|false| Z[No-op — return immediately]
+  B -->|true| C[report_batch_status<br/>or report_from_context]
+  C --> D[report_status_safe]
+  D --> E[StatusClient.report_status]
+  E --> F["POST JSON:<br/>jobId, serviceName, status, metadata"]
+  F --> G[External Status Service<br/>persists event]
+</div>
+<ol>
+  <li>Batch code reaches a milestone (templates loaded, file saved, validation done, etc.).</li>
+  <li><code>status_reporter</code> checks <code>STATUS_REPORTING_ENABLED</code> — if <code>false</code>, nothing is sent.</li>
+  <li>Enums are converted to strings (e.g. <code>ServiceName.EXTRACTION_SERVICE</code> → <code>"ExtractionService"</code>).</li>
+  <li><code>StatusClient</code> POSTs to <code>{AIP_STATUS_URL}/api/status</code> (10s timeout, synchronous).</li>
+  <li>On HTTP failure, <code>report_status_safe()</code> logs a warning — the batch job <strong>continues</strong>.</li>
+  <li>Your Status Service stores the event; UIs read status from <strong>your</strong> APIs, not from LP-AI.</li>
+</ol>
+
+<h3>2e. Two reporting APIs (why both exist)</h3>
+<table>
+  <tr><th>Function</th><th>When to use</th><th>How job identity is supplied</th></tr>
+  <tr>
+    <td><code>report_batch_status(job_id, domain, service_name, status, …)</code></td>
+    <td>Job-level and per-docid hooks in <code>_process_jobid_body()</code></td>
+    <td><code>job_id</code> and <code>domain</code> passed explicitly</td>
+  </tr>
+  <tr>
+    <td><code>report_from_context(service_name, status, …)</code></td>
+    <td>Deep inside <code>extract_text_from_file()</code> where only <code>filename</code> is local</td>
+    <td>Reads <code>jobid</code> / <code>domain</code> from active <code>StatusContext</code></td>
+  </tr>
+</table>
+<pre>// status_reporter.py — report_from_context delegates to report_batch_status
+ctx = get_status_context()
+if ctx is None or not ctx.enabled:
+    return
+report_batch_status(ctx.jobid, ctx.domain, service_name, status, ...)</pre>
+<p>
+  Context is set once at the start of <code>extract-template</code> and cleared in a <code>finally</code> block.
+  <code>contextvars</code> keeps the correct job identity when batch runs in a <code>ThreadPoolExecutor</code> worker.
+</p>
+
+<h3>2f. Scope gate — what gets reported</h3>
+<table>
+  <tr><th>Condition</th><th>Result</th></tr>
+  <tr><td><code>STATUS_REPORTING_ENABLED=false</code></td><td>All reporter functions return immediately — zero HTTP calls</td></tr>
+  <tr><td><code>extraction_type != "extract-template"</code></td><td>No context set, no hooks fire (<code>extract-text</code>, <code>extract-summary</code> silent)</td></tr>
+  <tr><td>Both enabled + extract-template</td><td>Full event sequence (~12–14+ POSTs per job)</td></tr>
+</table>
+<pre>report_template_status = (extraction_type == "extract-template")</pre>
+
+<h3>2g. Architecture summary</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Is the codebase split module-wise?</td><td><strong>Yes</strong> — four small status modules + hooks in batch/endpoints</td></tr>
+  <tr><td>Is each <code>serviceName</code> its own module?</td><td><strong>No</strong> — payload labels only; execution stays in <code>batch_processor.py</code></td></tr>
+  <tr><td>Where is status stored?</td><td><strong>External</strong> AIP Status Service (LP-AI only sends POSTs)</td></tr>
+  <tr><td>Does LP-AI read status back?</td><td><strong>No</strong> — no <code>GET</code> or internal state machine for clients</td></tr>
+  <tr><td>Pattern name</td><td>Outbound event instrumentation + facade + fail-safe client + <code>contextvars</code></td></tr>
+</table>
+
+<h2 id="config">3. Configuration</h2>
+<div class="table-wrap"><table>
+  <tr><th>Variable</th><th>Code default</th><th>Effect</th></tr>
+  <tr>
+    <td><code>AIP_STATUS_URL</code></td>
+    <td><code>http://localhost:3000</code></td>
+    <td>Base URL; client POSTs to <code>{AIP_STATUS_URL}/api/status</code></td>
+  </tr>
+  <tr>
+    <td><code>STATUS_REPORTING_ENABLED</code></td>
+    <td><code>false</code></td>
+    <td>When <code>false</code>, all status helpers are no-ops — zero HTTP calls</td>
+  </tr>
+</table></div>
+
+<h3>Production / US (hosted Status Service)</h3>
+<pre># .env — active for LP test / US (uncomment these; comment localhost block)
+AIP_STATUS_URL=http://3.151.229.56:3000
+STATUS_REPORTING_ENABLED=true</pre>
+<p>Hosted service provides DB persistence, timeout handling, and read APIs for UIs. LP-AI only sends outbound <code>POST</code> events.</p>
+
+<h3>Local workspace file (current checked-in pattern)</h3>
+<pre># .env — default in repo file today (local / reporting off)
+AIP_STATUS_URL=http://localhost:3000
+STATUS_REPORTING_ENABLED=false
+
+# LP Test - Status API (switch to this for US)
+# AIP_STATUS_URL=http://3.151.229.56:3000
+# STATUS_REPORTING_ENABLED=true</pre>
+
+<h3>Local mock (optional — not required for production)</h3>
+<pre># Only if you want offline dev without hitting 3.151.229.56:3000
+AIP_STATUS_URL=http://localhost:3000
+STATUS_REPORTING_ENABLED=true
+# Run: python scripts/status_mock_server.py</pre>
+<p>Defined in <code>config/settings.py</code>. Full <code>.env</code> reference → <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">doc 8</a>.</p>
+
+<h2 id="sequence">4. End-to-end flow (sequence diagram)</h2>
+<p>When a client triggers batch extract-template, LP-AI processes the JOBID folder and fires status POSTs at each pipeline milestone.</p>
+
+<div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant Client as Client / Postman
+  participant FastAPI as LP-AI FastAPI<br/>POST /batch/extract-template
+  participant BP as BatchProcessor
+  participant SR as status_reporter
+  participant SC as StatusClient
+  participant Status as AIP Status Service<br/>POST /api/status
+
+  Client->>FastAPI: POST /batch/extract-template/{jobid}?domain=Invoice<br/>Authorization: Bearer JWT
+  FastAPI->>BP: process_jobid(jobid, extract-template, domain, auth_token)
+  Note over BP: STATUS_REPORTING_ENABLED=true<br/>extraction_type=extract-template
+
+  BP->>BP: set_status_context(StatusContext)
+  BP->>SR: report_batch_status(BATCH_STARTED)
+  SR->>SC: report_status_safe(...)
+  SC->>Status: POST /api/status (JSON payload)
+  Status-->>SC: 200 {"ok": true}
+
+  loop Per source file
+    BP->>BP: OCR / hybrid extraction
+    BP->>SR: report_from_context(EXTRACTION_DONE)
+    SR->>Status: POST /api/status
+    BP->>SR: report_from_context(FILE_SAVED)
+    SR->>Status: POST /api/status
+  end
+
+  loop Per docid (template phase)
+    BP->>SR: report_batch_status(DOCTYPE_CLASSIFIED)
+    BP->>SR: report_batch_status(KEYS_LOADED)
+    BP->>SR: report_batch_status(KEYS_MAPPED)
+    BP->>SR: report_batch_status(VALIDATED or VALIDATION_FAILED)
+    SR->>Status: POST /api/status (each event)
+  end
+
+  BP->>SR: report_batch_status(JSON_SAVED)
+  opt outputFormat is pdf/tiff/jpeg
+    BP->>SR: report_batch_status(FILE_CONVERT_STARTED)
+    BP->>SR: report_batch_status(FILE_CONVERT_DONE or FAILED)
+  end
+  BP->>SR: report_batch_status(BATCH_COMPLETED or BATCH_FAILED)
+  BP->>BP: reset_status_context()
+
+  BP-->>FastAPI: result dict
+  FastAPI-->>Client: 200 BatchExtractTemplateResponse
+</div>
+
+<h2 id="methods">5. Internal code flow (method call chain)</h2>
+<p>Every status event follows the same call stack. The diagram below shows which module owns each step.</p>
+
+<div class="mermaid">
+flowchart TB
+  subgraph entry [Entry point]
+    EP["api/endpoints.py<br/>batch_extract_template()"]
+    FAIL["_report_batch_template_failed()"]
+  end
+
+  subgraph batch [Batch processing]
+    PJ["batch_processor.process_jobid()"]
+    PJB["BatchProcessor.process_jobid()"]
+    PJBODY["_process_jobid_body()"]
+    EXTRACT["extract_text_from_file()"]
+  end
+
+  subgraph status_layer [Status layer]
+    CTX["status_context.py<br/>set_status_context / get_status_context"]
+    RB["status_reporter.py<br/>report_batch_status()"]
+    RFC["status_reporter.py<br/>report_from_context()"]
+    SAFE["status_client.py<br/>report_status_safe()"]
+    CLIENT["StatusClient.report_status()"]
+  end
+
+  subgraph external [External]
+    HTTP["requests.Session.post()<br/>POST {AIP_STATUS_URL}/api/status"]
+  end
+
+  EP --> PJ
+  EP -.->|on handler error| FAIL
+  FAIL --> RB
+  PJ --> PJB --> PJBODY
+  PJB --> CTX
+  PJB --> RB
+  PJBODY --> RB
+  EXTRACT --> RFC
+  RFC --> CTX
+  RFC --> RB
+  RB -->|if STATUS_REPORTING_ENABLED| SAFE
+  SAFE --> CLIENT --> HTTP
+</div>
+
+<h3>5a. Method reference</h3>
+<table>
+  <tr><th>Method</th><th>File</th><th>Role</th></tr>
+  <tr>
+    <td><code>batch_extract_template()</code></td>
+    <td><code>api/endpoints.py</code></td>
+    <td>FastAPI route; runs <code>process_jobid</code> in thread pool; on exceptions calls <code>_report_batch_template_failed()</code></td>
+  </tr>
+  <tr>
+    <td><code>_report_batch_template_failed()</code></td>
+    <td><code>api/endpoints.py</code></td>
+    <td>Emits <code>BATCH_FAILED</code> when handler catches FileNotFoundError, ValueError, or generic Exception</td>
+  </tr>
+  <tr>
+    <td><code>process_jobid()</code></td>
+    <td><code>services/batch_processor.py</code></td>
+    <td>Module-level wrapper → <code>BatchProcessor.process_jobid()</code></td>
+  </tr>
+  <tr>
+    <td><code>BatchProcessor.process_jobid()</code></td>
+    <td><code>services/batch_processor.py</code></td>
+    <td>Sets <code>StatusContext</code>, emits <code>BATCH_STARTED</code>, delegates to <code>_process_jobid_body()</code>, resets context in <code>finally</code></td>
+  </tr>
+  <tr>
+    <td><code>report_batch_status()</code></td>
+    <td><code>services/status_reporter.py</code></td>
+    <td>Guard: returns immediately if <code>STATUS_REPORTING_ENABLED</code> is false; else calls <code>report_status_safe()</code></td>
+  </tr>
+  <tr>
+    <td><code>report_from_context()</code></td>
+    <td><code>services/status_reporter.py</code></td>
+    <td>Reads active <code>StatusContext</code> (jobid + domain); used inside per-file extraction where jobid is not passed explicitly</td>
+  </tr>
+  <tr>
+    <td><code>report_status_safe()</code></td>
+    <td><code>services/api_client/status_client.py</code></td>
+    <td>Converts enums to strings; wraps HTTP call in try/except — logs warning on failure, never raises</td>
+  </tr>
+  <tr>
+    <td><code>StatusClient.report_status()</code></td>
+    <td><code>services/api_client/status_client.py</code></td>
+    <td>Builds JSON payload; <strong>POST</strong> to <code>/api/status</code>; timeout 10s; raises on non-2xx</td>
+  </tr>
+  <tr>
+    <td><code>get_status_client()</code></td>
+    <td><code>services/api_client/status_client.py</code></td>
+    <td>Thread-safe singleton <code>StatusClient</code> using <code>AIP_STATUS_URL</code></td>
+  </tr>
+</table>
+
+<h3>5b. When status reporting is active</h3>
+<pre>report_template_status = (extraction_type == "extract-template")</pre>
+<p>Status is emitted only when <strong>both</strong> conditions hold:</p>
+<ul>
+  <li><code>STATUS_REPORTING_ENABLED=true</code> in environment</li>
+  <li>Batch type is <code>extract-template</code> (not <code>extract-text</code> or <code>extract-summary</code>)</li>
+</ul>
+
+<h2 id="timeline">6. Pipeline timeline (state diagram)</h2>
+<p>Typical order of events for one JOBID with one file and one docid. Per-file steps repeat; per-docid steps repeat when <code>hasSubFolder=true</code>.</p>
+
+<div class="mermaid">
+stateDiagram-v2
+  [*] --> BATCH_STARTED: BatchProcessor
+  BATCH_STARTED --> TEMPLATES_LOADED: TemplateService
+  TEMPLATES_LOADED --> INPUT_LOADED: BatchProcessor
+  INPUT_LOADED --> EXTRACTION_DONE: ExtractionService (per file)
+  EXTRACTION_DONE --> FILE_SAVED: ExtractionService (per file)
+  FILE_SAVED --> DOCTYPE_CLASSIFIED: ClassificationService (per docid)
+  DOCTYPE_CLASSIFIED --> KEYS_LOADED: TemplateService (per docid, if keys found)
+  KEYS_LOADED --> KEYS_MAPPED: MappingService (per docid)
+  KEYS_MAPPED --> VALIDATED: ValidationService (or VALIDATION_FAILED)
+  VALIDATED --> JSON_SAVED: OutputService
+  VALIDATION_FAILED --> JSON_SAVED: OutputService
+  JSON_SAVED --> FILE_CONVERT_STARTED: OutputService (if pdf/tiff/jpeg)
+  JSON_SAVED --> FILE_CONVERT_SKIPPED: OutputService (if png)
+  FILE_CONVERT_STARTED --> FILE_CONVERT_DONE: OutputService
+  FILE_CONVERT_STARTED --> FILE_CONVERT_FAILED: OutputService
+  FILE_CONVERT_DONE --> BATCH_COMPLETED: BatchProcessor
+  FILE_CONVERT_FAILED --> BATCH_COMPLETED: BatchProcessor (job continues)
+  FILE_CONVERT_SKIPPED --> BATCH_COMPLETED: BatchProcessor
+  JSON_SAVED --> BATCH_COMPLETED: BatchProcessor (no convert needed)
+  BATCH_COMPLETED --> [*]
+  BATCH_STARTED --> BATCH_FAILED: Handler error or 0 successful files
+  BATCH_FAILED --> [*]
+</div>
+
+<h2 id="events">7. All status events</h2>
+
+<h3>7a. ServiceName values (<code>serviceName</code> field)</h3>
+<table>
+  <tr><th>Enum</th><th>JSON value</th><th>Module responsibility</th></tr>
+  <tr><td><code>ServiceName.BATCH_PROCESSOR</code></td><td><code>BatchProcessor</code></td><td>Job lifecycle: start, input loaded, completed, failed</td></tr>
+  <tr><td><code>ServiceName.TEMPLATE_SERVICE</code></td><td><code>TemplateService</code></td><td>Template metadata load; template keys fetch</td></tr>
+  <tr><td><code>ServiceName.EXTRACTION_SERVICE</code></td><td><code>ExtractionService</code></td><td>OCR / text extraction per file</td></tr>
+  <tr><td><code>ServiceName.CLASSIFICATION_SERVICE</code></td><td><code>ClassificationService</code></td><td>Document type detection per docid</td></tr>
+  <tr><td><code>ServiceName.MAPPING_SERVICE</code></td><td><code>MappingService</code></td><td>Structured or dynamic key mapping per docid</td></tr>
+  <tr><td><code>ServiceName.VALIDATION_SERVICE</code></td><td><code>ValidationService</code></td><td>Required-keys validation per docid</td></tr>
+  <tr><td><code>ServiceName.OUTPUT_SERVICE</code></td><td><code>OutputService</code></td><td>JSON write, FileConvert API calls</td></tr>
+</table>
+
+<h3>7b. BatchStatus values (<code>status</code> field)</h3>
+<table>
+  <tr><th>#</th><th>status</th><th>serviceName</th><th>Trigger location</th><th>Frequency</th></tr>
+  <tr><td>1</td><td><code>BATCH_STARTED</code></td><td>BatchProcessor</td><td><code>BatchProcessor.process_jobid()</code></td><td>Once per job</td></tr>
+  <tr><td>2</td><td><code>TEMPLATES_LOADED</code></td><td>TemplateService</td><td><code>_process_jobid_body()</code> after <code>load_templates()</code></td><td>Once (includes failure metadata if load fails)</td></tr>
+  <tr><td>3</td><td><code>INPUT_LOADED</code></td><td>BatchProcessor</td><td>After <code>read_input_json()</code></td><td>Once per job</td></tr>
+  <tr><td>4</td><td><code>EXTRACTION_DONE</code></td><td>ExtractionService</td><td><code>extract_text_from_file()</code> on success</td><td>Per file</td></tr>
+  <tr><td>5</td><td><code>FILE_SAVED</code></td><td>ExtractionService</td><td>After <code>save_text_file()</code> to TextData</td><td>Per file</td></tr>
+  <tr><td>6</td><td><code>DOCTYPE_CLASSIFIED</code></td><td>ClassificationService</td><td>After <code>detect_document_type()</code></td><td>Per docid</td></tr>
+  <tr><td>7</td><td><code>KEYS_LOADED</code></td><td>TemplateService</td><td>After <code>get_template_keys()</code> when keys exist</td><td>Per docid</td></tr>
+  <tr><td>8</td><td><code>KEYS_MAPPED</code></td><td>MappingService</td><td>After structured or dynamic mapping</td><td>Per docid (1–2 events possible)</td></tr>
+  <tr><td>9</td><td><code>VALIDATED</code> or <code>VALIDATION_FAILED</code></td><td>ValidationService</td><td>After <code>validate_required_keys()</code></td><td>Per docid</td></tr>
+  <tr><td>10</td><td><code>JSON_SAVED</code></td><td>OutputService</td><td>After <code>create_jobid_json()</code></td><td>Once per job</td></tr>
+  <tr><td>11</td><td><code>FILE_CONVERT_STARTED</code></td><td>OutputService</td><td>Before <code>call_file_convert_api()</code></td><td>Once if outputFormat is pdf/tiff/jpeg</td></tr>
+  <tr><td>12</td><td><code>FILE_CONVERT_DONE</code> / <code>FILE_CONVERT_FAILED</code></td><td>OutputService</td><td>After FileConvert API returns</td><td>Once (if convert attempted)</td></tr>
+  <tr><td>—</td><td><code>FILE_CONVERT_SKIPPED</code></td><td>OutputService</td><td>When <code>outputFormat</code> is <code>png</code></td><td>Once</td></tr>
+  <tr><td>13</td><td><code>BATCH_COMPLETED</code></td><td>BatchProcessor</td><td>End of job with ≥1 successful file</td><td>Once per job</td></tr>
+  <tr><td>14</td><td><code>BATCH_FAILED</code></td><td>BatchProcessor</td><td>Zero successful files when files expected; or API handler exception</td><td>Once per failed job</td></tr>
+</table>
+
+<h2 id="http">8. HTTP contract — outbound POST</h2>
+<p>LP-AI is the <strong>client</strong>. Your Status Service is the <strong>server</strong>.</p>
+
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Method</td><td><code>POST</code></td></tr>
+  <tr><td>URL</td><td><code>{AIP_STATUS_URL}/api/status</code></td></tr>
+  <tr><td>Headers</td><td><code>Content-Type: application/json</code>, <code>Accept: application/json</code></td></tr>
+  <tr><td>Timeout</td><td>10 seconds per request</td></tr>
+  <tr><td>Auth</td><td>None (LP-AI does not send Bearer token to status service)</td></tr>
+</table>
+
+<h3>Request body example</h3>
+<pre>{
+  "jobId": "Invoice  (1)",
+  "serviceName": "ValidationService",
+  "status": "VALIDATED",
+  "message": "Validation passed for docid Invoice  (1)",
+  "metadata": {
+    "docid": "Invoice  (1)"
+  },
+  "domain": "Invoice"
+}</pre>
+
+<h3>Field reference</h3>
+<table>
+  <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+  <tr><td><code>jobId</code></td><td>string</td><td>Yes</td><td>JOBID folder name (same as path param in batch URL)</td></tr>
+  <tr><td><code>serviceName</code></td><td>string</td><td>Yes</td><td>One of the ServiceName values in §6a</td></tr>
+  <tr><td><code>status</code></td><td>string</td><td>Yes</td><td>One of the BatchStatus values in §6b</td></tr>
+  <tr><td><code>message</code></td><td>string</td><td>No</td><td>Human-readable detail</td></tr>
+  <tr><td><code>metadata</code></td><td>object</td><td>No</td><td>Context: filename, docid, paths, counts, errors, etc.</td></tr>
+  <tr><td><code>domain</code></td><td>string</td><td>No</td><td>Domain query param from batch call (e.g. <code>Invoice</code>)</td></tr>
+</table>
+
+<h3>Expected response (Status team implements)</h3>
+<ul>
+  <li><strong>HTTP status:</strong> 2xx (typically <code>200 OK</code>)</li>
+  <li><strong>Body:</strong> valid JSON — recommended <code>{"ok": true}</code></li>
+</ul>
+<p>Non-2xx responses cause a logged warning in LP-AI; the batch job continues.</p>
+
+<h2 id="errors">9. Error handling and BATCH_FAILED</h2>
+<p>Status reporting is <strong>best-effort</strong>. Failures to reach the Status Service never fail the batch.</p>
+
+<div class="mermaid">
+flowchart LR
+  subgraph triggers [BATCH_FAILED triggers]
+    A[FileNotFoundError<br/>missing JOBID or Input.json]
+    B[ValueError<br/>invalid Input.json]
+    C[Generic Exception<br/>in batch_extract_template]
+    D[0 successful files<br/>when files were expected]
+  end
+  triggers --> R[_report_batch_template_failed<br/>or report_batch_status]
+  R --> POST[POST /api/status<br/>status=BATCH_FAILED]
+</div>
+
+<table>
+  <tr><th>Scenario</th><th>Where</th><th>HTTP to client</th></tr>
+  <tr><td>Missing folder / Input.json</td><td><code>batch_extract_template</code> except block</td><td>200 with <code>success: false</code> document</td></tr>
+  <tr><td>Invalid Input.json</td><td>Same</td><td>200 with error message in document</td></tr>
+  <tr><td>Unexpected processing error</td><td>Same</td><td>200 with error message in document</td></tr>
+  <tr><td>All files failed OCR</td><td><code>_process_jobid_body()</code> end</td><td>200 batch response (may still return documents)</td></tr>
+  <tr><td>Status service down</td><td><code>report_status_safe()</code></td><td>Batch unaffected; warning in LP-AI logs</td></tr>
+</table>
+
+<h2 id="perf">10. Synchronous behavior and performance</h2>
+<div class="callout warn">
+  <strong>Status calls are synchronous.</strong> Each <code>POST /api/status</code> runs in the same worker thread as OCR and template mapping.
+  LP-AI blocks up to 10 seconds per call waiting for a response. A typical job emits ~12–14 events (more with multiple files/docids).
+  If the Status Service is slow, total batch time increases proportionally.
+</div>
+
+<h2 id="files">11. Source file map</h2>
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>services/api_client/status_client.py</code></td><td><code>StatusClient</code> — HTTP POST client, singleton, safe wrapper</td></tr>
+  <tr><td><code>services/status_reporter.py</code></td><td><code>report_batch_status()</code>, <code>report_from_context()</code> — enable guard</td></tr>
+  <tr><td><code>services/status_constants.py</code></td><td><code>ServiceName</code>, <code>BatchStatus</code> enums</td></tr>
+  <tr><td><code>services/status_context.py</code></td><td><code>StatusContext</code> via <code>contextvars</code> for per-file reporting</td></tr>
+  <tr><td><code>services/batch_processor.py</code></td><td>All pipeline hook points (except handler-level failures)</td></tr>
+  <tr><td><code>api/endpoints.py</code></td><td><code>batch_extract_template()</code>, <code>_report_batch_template_failed()</code></td></tr>
+  <tr><td><code>config/settings.py</code></td><td><code>AIP_STATUS_URL</code>, <code>STATUS_REPORTING_ENABLED</code></td></tr>
+  <tr><td><code>scripts/status_mock_server.py</code></td><td>Local dev server — accepts POST, logs payloads, returns <code>{"ok": true}</code></td></tr>
+</table>
+
+<h2 id="testing">12. Testing checklist</h2>
+
+<h3>A — US / hosted Status Service (recommended)</h3>
+<ol>
+  <li>Set <code>.env</code>: <code>AIP_STATUS_URL=http://3.151.229.56:3000</code>, <code>STATUS_REPORTING_ENABLED=true</code></li>
+  <li>Restart LP-AI: <code>python main.py</code> (binds <code>FASTAPI_HOST:FASTAPI_PORT</code> — workspace: <code>0.0.0.0:8000</code>)</li>
+  <li>POST <code>/batch/extract-template/{jobid}?domain=...</code> with Bearer JWT</li>
+  <li>Confirm events in the Status team's DB / UI or their logs</li>
+</ol>
+
+<h3>B — Local mock (optional dev only)</h3>
+<ol>
+  <li><code>python scripts/status_mock_server.py</code></li>
+  <li><code>AIP_STATUS_URL=http://localhost:3000</code>, <code>STATUS_REPORTING_ENABLED=true</code></li>
+  <li><code>python main.py</code> → run batch → watch mock console</li>
+</ol>
+
+<h3>Example batch trigger</h3>
+<pre>POST http://localhost:8000/batch/extract-template/Invoice%20%20(1)?domain=Invoice
+Authorization: Bearer &lt;your-jwt-token&gt;</pre>
+<p>Metadata API (templates) in US: <code>DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096</code> — see <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">doc 8</a>.</p>
+
+</main>
+</div>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

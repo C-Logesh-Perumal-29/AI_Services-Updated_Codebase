@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>7 — Templates &amp; Auth — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html" class="active">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>Template metadata &amp; authentication</h1>
+<p class="muted">JWT validation (<code>api/dependencies.py</code>, <code>utils/auth.py</code>), external metadata URLs (<code>services/api_client/doc_metadata_client.py</code>), and template caching (<code>services/template/template_manager.py</code>, <code>config/settings.py</code>).</p>
+
+<h2>Bearer JWT dependency (<code>api/dependencies.py</code>)</h2>
+<ul>
+  <li>Uses FastAPI <code>HTTPBearer()</code> auto-security scheme.</li>
+  <li><code>get_validated_auth_token</code> extracts raw token string, rejects blank credentials with HTTP 401.</li>
+  <li>Delegates cryptographic verification to <code>validate_auth_token(token, AUTH_TOKEN_SECRET_KEY)</code>.</li>
+  <li>Maps PyJWT errors to HTTP 401 with messages: expired vs invalid.</li>
+</ul>
+
+<h2>Token verification (<code>utils/auth.py</code>)</h2>
+<table>
+  <tr><th>Topic</th><th>Behavior</th></tr>
+  <tr><td>Algorithms</td><td>Tries <strong>HS256</strong> and <strong>HS512</strong> (<code>JWT_ALGORITHMS</code>).</td></tr>
+  <tr><td>Secret material</td><td>First validates using configured string secret; on failure attempts Base64-decoded bytes of the same secret env value.</td></tr>
+  <tr><td>Expiration</td><td><code>verify_exp=True</code> with <strong>60s</strong> leeway (<code>EXPIRATION_LEEWAY_SECONDS</code>).</td></tr>
+  <tr><td>Required claims</td><td>Must include <code>tenantId</code> and <code>roomId</code>. Must include at least one of <code>sub</code> or <code>userName</code>.</td></tr>
+</table>
+<div class="callout warn">Malformed tokens raise <code>jwt.InvalidTokenError</code> subclasses → translated to 401 responses at the dependency boundary.</div>
+
+<h2><code>DocMetadataClient</code> REST endpoints</h2>
+<p>Base URL from configuration (<code>DOC_METADATA_SERVICE_BASE_URL</code>), trailing slashes stripped. All paths appended relative to that origin:</p>
+<table>
+  <tr><th>Method</th><th>Relative URL</th><th>Purpose</th></tr>
+  <tr><td>GET</td><td><code>/doc-metadata-service/api/v1/doc-types/getdocTypes</code></td><td>List document types when JSON payload reports <code>success</code> and includes <code>data[]</code> items with <code>id</code> + <code>name</code>.</td></tr>
+  <tr><td>GET</td><td><code>/doc-metadata-service/api/v1/doc-types/getDocTypeIndices</code></td><td>Query param <code>docTypeId</code>; expects top-level <code>status == "success"</code> and nested <code>doc_type_indices_data.indices[]</code> entries (<code>id</code>, <code>index_id</code>, <code>name</code>, <code>required</code>).</td></tr>
+</table>
+<p>Both requests send header <code>Authorization: Bearer &lt;same JWT&gt;</code> as supplied by the API caller.</p>
+
+<h2>Template cache TTL</h2>
+<ul>
+  <li>Environment variable <code>TEMPLATE_CACHE_TTL</code> parsed in <code>config/settings.py</code> (positive integer seconds; sane fallback logging).</li>
+  <li>Default constant export: <code>TEMPLATE_CACHE_TTL</code> defaults to <strong>3600</strong> seconds when unset/invalid.</li>
+  <li><code>TemplateManager</code> stores cached payloads in-memory keyed (<code>document_types</code>, per-doc indices, etc.) with timestamps; entries expire after TTL via <code>_is_cache_valid</code>.</li>
+</ul>
+
+<h2><code>load_templates</code></h2>
+<p>Implemented on <code>TemplateManager</code> (<code>template_manager.py</code>) and re-exported through <code>services/template/__init__.py</code> for callers (<code>api/endpoints.py</code>, batch processor).</p>
+<ol>
+  <li>Acquires re-entrant lock; delegates to <code>_load_templates_impl</code>.</li>
+  <li>If cached document-types list still fresh → reuse without HTTP round-trip.</li>
+  <li>Otherwise GET <code>getdocTypes</code>; aborts with warning when empty unless legacy templates already populated.</li>
+  <li>For each doc type, normalizes name → builds template record and caches index lookups per doc type id (respecting same TTL mechanism).</li>
+  <li>Returns boolean success flag consumed by routes before extraction.</li>
+</ol>
+
+<h2>Where JWT is required (cross-reference)</h2>
+<table>
+  <tr><th>Route / usage</th><th>Dependency</th></tr>
+  <tr><td><code>POST /extract-template</code></td><td><code>get_validated_auth_token</code></td></tr>
+  <tr><td><code>POST /batch/extract-template/{jobid}</code></td><td>same</td></tr>
+  <tr><td><code>POST /batch/process-folder</code></td><td>same</td></tr>
+  <tr><td><code>GET /templates</code>, <code>GET /templates/{template_id}</code></td><td>same</td></tr>
+</table>
+
+<div class="mermaid">
+sequenceDiagram
+  participant Client
+  participant API as FastAPI dependency
+  participant Auth as utils/auth.py
+  participant TM as TemplateManager
+  participant DMC as DocMetadataClient
+  participant Meta as Metadata service
+  Client->>API: Authorization Bearer JWT
+  API->>Auth: validate + claims check
+  Auth-->>API: payload OK
+  API->>TM: load_templates(token)
+  TM->>DMC: getdocTypes / getDocTypeIndices
+  DMC->>Meta: HTTPS GET + Bearer
+  Meta-->>DMC: JSON templates
+  DMC-->>TM: normalized keys
+  TM-->>API: templates cached (TTL)
+</div>
+
+<h2>Metadata service URL (<code>.env</code>)</h2>
+<p>Workspace (US active): <code>DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096</code>. Alternates commented in <code>.env</code>: DEV <code>10.4.10.182:8096</code>, QA <code>13.201.202.127:8096</code>. See <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">doc 8</a>.</p>
+
+<h2>Empty field handling (<code>EMPTY_FIELD_HANDLING</code>)</h2>
+<p>Workspace value: <code>EMPTY_FIELD_HANDLING=true</code> (see <code>.env.example</code>). Applies to <code>POST /extract-template</code> (<code>structured_data</code>) and <code>POST /batch/extract-template/{jobid}</code> (<code>documentIndices</code>).</p>
+<ul>
+  <li><code>true</code> — omit keys/indices with empty or unmapped values (<code>""</code>, <code>null</code>, whitespace-only strings).</li>
+  <li><code>false</code> — legacy behavior: every template key appears; unmapped values are <code>""</code>.</li>
+</ul>
+<p>Required-key validation always uses the full extracted map before filtering; only the API/JSON payload is trimmed.</p>
+
+<div class="callout ok"><strong>Operational tip:</strong> Rotating metadata definitions clears stale entries automatically after TTL; callers can also invoke reload helpers (<code>reload_templates</code>) where exposed if immediate refresh is required.</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

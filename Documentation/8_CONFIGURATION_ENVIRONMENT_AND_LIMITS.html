@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8 — .env &amp; Configuration (Detailed) — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html" class="active">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>8 — Configuration &amp; <code>.env</code> (detailed)</h1>
+<p class="muted">All runtime settings load from <code>&lt;project_root&gt;/.env</code> via <code>config/settings.py</code>. Missing required keys prevent startup.</p>
+
+<h2>1. How configuration is loaded</h2>
+<ol>
+  <li>On import, <code>load_dotenv(project_root/.env)</code> runs.</li>
+  <li>If <code>.env</code> is missing → <code>FileNotFoundError</code> at startup.</li>
+  <li>Constants like <code>MODEL</code>, <code>MAX_FILE_SIZE_MB</code> are read once and cached in Python modules.</li>
+</ol>
+
+<h2>2. Current project <code>.env</code> (workspace reference)</h2>
+<p class="muted">Mirrors the active <code>.env</code> in this repository. <strong>Secrets are redacted</strong> in documentation — use your real values locally. Last aligned: June 2026.</p>
+<pre># ============================================================================
+# Model Configuration
+# ============================================================================
+
+BASE_URL=http://61.246.9.81:10001/v1
+MODEL=mistralai/Ministral-3-14B-Instruct-2512
+API_KEY=&lt;your-api-key&gt;
+
+AUTH_TOKEN_SECRET_KEY=&lt;your-jwt-signing-secret&gt;
+
+# ============================================================================
+# FastAPI Server Configuration
+# ============================================================================
+
+FASTAPI_PORT=8000
+FASTAPI_HOST=0.0.0.0
+
+# ============================================================================
+# Token Limit Configuration
+# ============================================================================
+
+MODEL_MAX_TOKENS=20000
+DYNAMIC_EXTRACTED_TEXT_LIMIT=18000
+PROMPT_RESERVE_TOKENS=2000
+
+# ============================================================================
+# File Upload Configuration
+# ============================================================================
+
+MAX_FILE_SIZE_MB=100
+
+EMBEDDED_IMAGE_STORE=false
+EMBEDDED_IMAGE_COUNT=1
+
+# ============================================================================
+# CORS Configuration
+# ============================================================================
+
+CORS_ORIGINS=*
+
+# ============================================================================
+# Logging Configuration
+# ============================================================================
+
+LOG_LEVEL=INFO
+LOG_FILE=extraction_log.log
+ENVIRONMENT=development
+
+# ============================================================================
+# Document Metadata and Template Cache
+# ============================================================================
+
+# DEV
+# DOC_METADATA_SERVICE_BASE_URL=http://10.4.10.182:8096
+
+# US (active in workspace)
+DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096
+
+# QA
+# DOC_METADATA_SERVICE_BASE_URL=http://13.201.202.127:8096
+
+TEMPLATE_CACHE_TTL=3600
+
+# ============================================================================
+# AIP Status API (extract-template batch progress)
+# ============================================================================
+
+# Local dev only (optional mock — see doc 14)
+AIP_STATUS_URL=http://localhost:3000
+STATUS_REPORTING_ENABLED=false
+
+# US / LP test — hosted Status Service (DB storage on their side)
+# AIP_STATUS_URL=http://3.151.229.56:3000
+# STATUS_REPORTING_ENABLED=true
+
+# ============================================================================
+# Extract-template response shape
+# ============================================================================
+
+EMPTY_FIELD_HANDLING=true</pre>
+
+<div class="callout ok">
+  <strong>US / production batch status:</strong> Uncomment <code>AIP_STATUS_URL=http://3.151.229.56:3000</code> and <code>STATUS_REPORTING_ENABLED=true</code>, comment out the localhost block, restart LP-AI. Details → <a href="14_STATUS_API_FUNCTIONALITY.html">doc 14</a>.
+</div>
+
+<h2>3. Environment URL matrix (commented blocks)</h2>
+<div class="table-wrap"><table>
+  <tr><th>Environment</th><th>Document metadata</th><th>AIP Status API</th><th>Notes</th></tr>
+  <tr><td><strong>US (active)</strong></td><td><code>http://3.151.229.56:8096</code></td><td><code>http://3.151.229.56:3000</code></td><td>Use for LP test / US deployment; status service hosts DB + optimized handlers</td></tr>
+  <tr><td>DEV</td><td><code>http://10.4.10.182:8096</code></td><td>—</td><td>Comment swap in <code>.env</code></td></tr>
+  <tr><td>QA</td><td><code>http://13.201.202.127:8096</code></td><td>—</td><td>Comment swap in <code>.env</code></td></tr>
+  <tr><td>Local status mock</td><td>—</td><td><code>http://localhost:3000</code></td><td>Optional; <code>python scripts/status_mock_server.py</code> — not needed when using hosted status URL</td></tr>
+</table></div>
+
+<h2>4. Template for new deployments</h2>
+<p>Copy this structure for a fresh machine. Replace placeholders; do not commit real secrets.</p>
+<pre>BASE_URL=http://your-llm-host:port/v1
+MODEL=your-model-id
+API_KEY=&lt;your-api-key&gt;
+AUTH_TOKEN_SECRET_KEY=&lt;your-jwt-signing-secret&gt;
+
+FASTAPI_HOST=0.0.0.0
+FASTAPI_PORT=8000
+
+MODEL_MAX_TOKENS=20000
+DYNAMIC_EXTRACTED_TEXT_LIMIT=18000
+PROMPT_RESERVE_TOKENS=2000
+
+MAX_FILE_SIZE_MB=100
+EMBEDDED_IMAGE_STORE=false
+EMBEDDED_IMAGE_COUNT=1
+
+CORS_ORIGINS=*
+LOG_LEVEL=INFO
+LOG_FILE=extraction_log.log
+ENVIRONMENT=development
+
+DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096
+TEMPLATE_CACHE_TTL=3600
+
+AIP_STATUS_URL=http://3.151.229.56:3000
+STATUS_REPORTING_ENABLED=true
+
+EMPTY_FIELD_HANDLING=true</pre>
+
+<h2>5. Variable reference table</h2>
+<div class="table-wrap"><table>
+  <tr><th>Variable</th><th>Required</th><th>Used for</th></tr>
+  <tr><td><code>BASE_URL</code></td><td>Yes</td><td>OpenAI client <code>base_url</code> (include <code>/v1</code>)</td></tr>
+  <tr><td><code>MODEL</code></td><td>Yes</td><td>Model name on every <code>chat.completions.create</code></td></tr>
+  <tr><td><code>API_KEY</code></td><td>Yes</td><td>API authentication to LLM host</td></tr>
+  <tr><td><code>AUTH_TOKEN_SECRET_KEY</code></td><td>Yes</td><td>Verify incoming JWT on protected routes</td></tr>
+  <tr><td><code>FASTAPI_HOST</code> / <code>FASTAPI_PORT</code></td><td>Yes</td><td>Uvicorn bind address</td></tr>
+  <tr><td><code>MODEL_MAX_TOKENS</code></td><td>Yes</td><td>Context sizing reference</td></tr>
+  <tr><td><code>DYNAMIC_EXTRACTED_TEXT_LIMIT</code></td><td>Yes</td><td>Chunk size for long text; doc-type detection uses first chunk if over limit</td></tr>
+  <tr><td><code>PROMPT_RESERVE_TOKENS</code></td><td>Yes</td><td>Reserved tokens when computing chunk limits</td></tr>
+  <tr><td><code>MAX_FILE_SIZE_MB</code></td><td>Yes</td><td>Single-file upload + batch per-file cap</td></tr>
+  <tr><td><code>DOC_METADATA_SERVICE_BASE_URL</code></td><td>Yes</td><td>Template / doc-type / index APIs</td></tr>
+  <tr><td><code>LOG_LEVEL</code> / <code>LOG_FILE</code></td><td>Yes</td><td>Application logging</td></tr>
+  <tr><td><code>CORS_ORIGINS</code> / <code>ENVIRONMENT</code></td><td>Yes</td><td>CORS policy</td></tr>
+  <tr><td><code>TEMPLATE_CACHE_TTL</code></td><td>No (default 3600s)</td><td>In-memory template cache TTL</td></tr>
+  <tr><td><code>EMBEDDED_IMAGE_STORE</code></td><td>No (false)</td><td>Save PDF/DOCX embedded PNGs during batch</td></tr>
+  <tr><td><code>EMBEDDED_IMAGE_COUNT</code></td><td>No (default 3, max 100)</td><td>Max embedded images OCR'd per PDF page / per DOCX; workspace uses <code>1</code></td></tr>
+  <tr><td><code>AIP_STATUS_URL</code></td><td>No (default <code>http://localhost:3000</code>)</td><td>Hosted status service base URL; POST <code>/api/status</code> — see <a href="14_STATUS_API_FUNCTIONALITY.html">doc 14</a></td></tr>
+  <tr><td><code>STATUS_REPORTING_ENABLED</code></td><td>No (default <code>false</code>)</td><td>Master switch for outbound status POSTs on <code>extract-template</code> batch only</td></tr>
+  <tr><td><code>EMPTY_FIELD_HANDLING</code></td><td>No (default <code>false</code>)</td><td>When <code>true</code>, omit empty/unmapped template keys from extract-template responses; workspace: <code>true</code></td></tr>
+</table></div>
+
+<h2>6. Environment-specific notes</h2>
+<h3>Development</h3>
+<ul>
+  <li>Point <code>BASE_URL</code> to local Ollama/vLLM or shared dev GPU server.</li>
+  <li><code>ENVIRONMENT=development</code> allows <code>CORS_ORIGINS=*</code> with a warning only.</li>
+</ul>
+<h3>Production / US (LP test)</h3>
+<ul>
+  <li><code>DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096</code></li>
+  <li><code>AIP_STATUS_URL=http://3.151.229.56:3000</code> and <code>STATUS_REPORTING_ENABLED=true</code></li>
+  <li>Set explicit <code>CORS_ORIGINS</code> (not <code>*</code>) when <code>ENVIRONMENT=production</code>.</li>
+  <li>Rotate <code>API_KEY</code> and <code>AUTH_TOKEN_SECRET_KEY</code>; never commit <code>.env</code>.</li>
+  <li>Ensure LP-AI host can reach metadata (:8096) and status (:3000) endpoints on the network.</li>
+</ul>
+
+<h2>7. Derived paths (not in .env)</h2>
+<div class="table-wrap"><table>
+  <tr><th>Constant</th><th>Resolved path</th></tr>
+  <tr><td><code>UPLOADS_FOLDER</code></td><td><code>app/data/Workspaces/uploads</code></td></tr>
+  <tr><td><code>INPUT_JSON_FILES_FOLDER</code></td><td><code>app/data/Workspaces/inputJsonFiles</code></td></tr>
+  <tr><td><code>FAILURE_CASES_FOLDER</code></td><td><code>app/data/Workspaces/failureCases</code></td></tr>
+  <tr><td><code>EMBEDDED_IMAGES_BASE_FOLDER</code></td><td><code>app/data/Workspaces/Embedded Images</code></td></tr>
+</table></div>
+<p>Production deployments may change <code>CV_FILE_MANAGER_ROOT</code> in <code>settings.py</code> (comment shows <code>project_root</code> vs <code>project_root/app</code>).</p>
+
+<h2>8. OpenAI client defaults</h2>
+<pre>timeout=(10.0, 120.0)   # connect, read seconds
+max_retries=0           # retries handled in ai_service.py</pre>
+
+<h2>9. Commented alternatives in .env</h2>
+<p>Keep multiple commented <code>DOC_METADATA_SERVICE_BASE_URL</code> and <code>AIP_STATUS_URL</code> blocks for DEV, QA, and US. Only <strong>uncommented</strong> lines are loaded. LLM <code>BASE_URL</code> / <code>MODEL</code> may also be swapped per region the same way.</p>
+
+<div class="callout ok">
+  <strong>Security:</strong> Never paste production <code>API_KEY</code> or <code>AUTH_TOKEN_SECRET_KEY</code> into documentation or tickets. Use the template above with placeholders.
+</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

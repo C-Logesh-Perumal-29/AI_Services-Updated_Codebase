@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>9 — Paths, JOBID Layout &amp; Validation — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html" class="active">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>9 — Folder structure, paths, and validation</h1>
+
+<h2>1. Workspace root</h2>
+<p>Default base: <code>&lt;project&gt;/app/data/Workspaces/</code> (from <code>CV_FILE_MANAGER_ROOT = project/app</code>).</p>
+
+<h2>2. Full tree (batch + outputs)</h2>
+<pre>app/data/Workspaces/
+├── uploads/                          ← INPUT: CV_Insight drops scans here
+│   └── &lt;domain&gt;/                    e.g. SalarySlip, Invoice, Haemotogly
+│       └── &lt;jobid&gt;/                 folder name = JOBID in API URL
+│           ├── Input.json            REQUIRED
+│           ├── document.pdf          source file(s)
+│           ├── TextData/             CREATED by AIP
+│           │   ├── file1.txt
+│           │   ├── file1_raw_text.txt   (extract-text/summary batch only)
+│           │   └── &lt;subfolder&gt;/      (if hasSubFolder)
+│           │       └── file2.txt
+│           └── &lt;subfolder&gt;/          (only if hasSubFolder=true)
+│               └── page.jpg
+├── inputJsonFiles/                   ← OUTPUT: success JSON
+│   └── &lt;domain&gt;/
+│       └── &lt;jobid&gt;.json
+├── failureCases/                     ← OUTPUT: validation-failed template jobs
+│   └── &lt;domain&gt;/
+│       ├── &lt;jobid&gt;.json              (single docid failure)
+│       └── &lt;jobid&gt;/
+│           └── &lt;docid&gt;/              (multi docid partial failure)
+└── Embedded Images/                  (optional, EMBEDDED_IMAGE_STORE=true)
+    └── &lt;domain&gt;/&lt;jobid&gt;/embedded images/*.png</pre>
+
+<h2>3. Path resolution rules</h2>
+<table>
+  <tr><th>Operation</th><th>Path formula</th></tr>
+  <tr><td>Batch input folder</td><td><code>UPLOADS_FOLDER / domain / jobid</code></td></tr>
+  <tr><td>Per-file .txt (flat)</td><td><code>.../jobid/TextData / {basename}.txt</code></td></tr>
+  <tr><td>Per-file .txt (subfolder)</td><td><code>.../jobid/TextData / {subfolder} / {basename}.txt</code></td></tr>
+  <tr><td>Template JSON success</td><td><code>INPUT_JSON_FILES_FOLDER / domain / {jobid}.json</code></td></tr>
+  <tr><td>Template JSON failure (single doc)</td><td><code>FAILURE_CASES_FOLDER / domain / {jobid}.json</code></td></tr>
+</table>
+
+<h2>4. What gets skipped when scanning files</h2>
+<ul>
+  <li><code>Input.json</code></li>
+  <li>Any <code>*.txt</code> file</li>
+  <li>Directory named <code>TextData</code></li>
+  <li>Subdirectories (when <code>hasSubFolder=false</code>) — only root-level files processed</li>
+</ul>
+
+<h2>5. Validations</h2>
+<h3>5.1 File-level (batch + single upload)</h3>
+<table>
+  <tr><th>Check</th><th>Rule</th></tr>
+  <tr><td>Extension</td><td><code>pdf, docx, jpg, jpeg, png, bmp, gif, webp, tif, tiff</code></td></tr>
+  <tr><td>Size</td><td>≤ <code>MAX_FILE_SIZE_MB</code> (e.g. 100 MB)</td></tr>
+  <tr><td>Empty file</td><td>Rejected if 0 bytes</td></tr>
+  <tr><td>Filename</td><td>Must have extension; max 255 chars; no <code>&lt;&gt;:"|?*\/</code></td></tr>
+</table>
+
+<h3>5.2 Template validation (<code>validate_required_keys</code>)</h3>
+<ul>
+  <li>Fetches required keys from doc-metadata API for detected <code>document_type</code>.</li>
+  <li>Passes if every <strong>required</strong> key exists in <code>structured_data</code> with non-null, non-empty value.</li>
+  <li>Does <strong>not</strong> compare values to the original document image.</li>
+</ul>
+
+<h3>5.3 Input.json validation</h3>
+<p>Required: <code>scannedFileCount</code>, <code>outputFormat</code>, <code>output</code>, and <code>hasSubFolder</code> or <code>hasSubfolder</code>.</p>
+
+<h2>6. Single-file vs batch paths</h2>
+<table>
+  <tr><th>Mode</th><th>Input</th><th>Text output</th><th>Structured JSON</th></tr>
+  <tr><td>Single <code>/extract-text</code></td><td>HTTP multipart upload (temp)</td><td>In HTTP response only (optional .txt beside upload in some flows)</td><td>N/A</td></tr>
+  <tr><td>Batch</td><td>Disk under <code>uploads/domain/jobid</code></td><td><code>TextData/*.txt</code></td><td><code>inputJsonFiles/domain/jobid.json</code></td></tr>
+</table>
+
+<h2>7. Real example: Salary Slip (10)</h2>
+<pre>uploads/SalarySlip/Salary Slip  (10)/
+  Input.json
+  Salary Slip  (10).jpg
+  TextData/Salary Slip  (10).txt
+
+inputJsonFiles/SalarySlip/Salary Slip  (10).json
+  → DocumentsFile.documents[0].documentIndices[...]</pre>
+
+<p>See <a href="6_BATCH_PROCESSING_API_REFERENCE.html">doc 6</a> for exact HTTP JSON response shapes.</p>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

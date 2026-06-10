@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1 — Use Cases — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html" class="active">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>CV_Insight integration — use cases</h1>
+<p class="muted">How CV_Insight and related clients use AIP: single-upload APIs versus JOBID batch folders, and when callers must authenticate.</p>
+
+<h2>Integration modes</h2>
+<table>
+  <tr><th>Mode</th><th>Typical caller</th><th>AIP surface</th><th>Outcome</th></tr>
+  <tr><td>Interactive upload</td><td>UI or lightweight integrations</td><td><code>POST /extract-text</code>, <code>POST /extract-summary</code>, <code>POST /extract-template</code></td><td>Immediate JSON response per file</td></tr>
+  <tr><td>Batch JOBID</td><td>CV File Manager / CV_Insight pipeline</td><td><code>POST /batch/extract-text/{jobid}</code>, <code>/batch/extract-template/{jobid}</code>, <code>/batch/extract-summary/{jobid}</code> plus <code>?domain=</code></td><td>Processes everything under <code>uploads/&lt;domain&gt;/&lt;jobid&gt;/</code>; writes <code>{jobid}.json</code> and per-file artifacts</td></tr>
+</table>
+
+<h2><code>/extract-text</code></h2>
+<p>Returns plain extracted text plus timing and accuracy metadata. Uses hybrid PDF/DOCX routing and vision OCR for images. Does not call document-metadata templates.</p>
+<div class="callout ok"><strong>Use when:</strong> you only need searchable text, quality hints (<code>accuracy</code>, <code>method</code>), and counts — no structured invoice/salary-slip fields.</div>
+
+<h2><code>/extract-template</code></h2>
+<p>Runs the same text extraction path first, then a <strong>second stage</strong>: document-type detection (unless <code>document_type</code> is supplied), structured field extraction via the LLM, and validation against required keys from the metadata service.</p>
+<div class="callout warn"><strong>Authentication required:</strong> FastAPI dependency <code>get_validated_auth_token</code> enforces <code>Authorization: Bearer &lt;JWT&gt;</code>. The token is used to load templates from the document-metadata APIs.</div>
+
+<h2><code>/extract-summary</code></h2>
+<p>Extracts text (same hybrid stack), then generates an LLM summary. No Bearer dependency on the endpoint itself.</p>
+<div class="callout ok"><strong>Use when:</strong> downstream workflows want a short narrative instead of full raw text.</div>
+
+<h2>Batch JOBID flow (<code>/batch/...</code>)</h2>
+<p>Designed for folders CV_Insight drops under <code>app/data/Workspaces/uploads/&lt;domain&gt;/&lt;jobid&gt;/</code> with a root <code>Input.json</code>. The service extracts each eligible file, stores sidecar <code>.txt</code> under <code>TextData/</code>, aggregates results, and writes <code>app/data/Workspaces/inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code> (or branches into <code>failureCases</code> for certain template-validation failures).</p>
+<ul>
+  <li><strong><code>extract-text</code></strong>: Per-file text only; combined <code>raw_text</code> and optional <code>{jobid}_raw_text.txt</code>.</li>
+  <li><strong><code>extract-summary</code></strong>: Per-file text first (internally uses extract-text stage), then one summary over combined text for the whole batch shape.</li>
+  <li><strong><code>extract-template</code></strong>: Per-file text first; then <strong>per docid</strong> combined text is fed through detection + structured extraction — mirrors single-file template logic at aggregate scope.</li>
+</ul>
+
+<h2>Two-stage pipeline (concept)</h2>
+<div class="mermaid">
+flowchart LR
+  subgraph stage1 [Stage 1 — Text]
+    F[PDF / DOCX / Image file]
+    H[Hybrid extraction — Native AI OCR DOCX images]
+    T[Plain text + accuracy]
+  end
+  subgraph stage2 [Stage 2 — Template optional]
+    D[detect_document_type]
+    S[extract_structured_data or extract_dynamic_key_value_pairs]
+    V[validate_required_keys vs metadata template]
+  end
+  F --> H --> T
+  T --> D --> S --> V
+</div>
+<p>For <code>/extract-text</code> and per-file batch text phases, the graph stops after Stage&nbsp;1. Template endpoints extend through Stage&nbsp;2.</p>
+
+<h2>When authentication is needed</h2>
+<table>
+  <tr><th>Surface</th><th>Bearer JWT</th><th>Reason</th></tr>
+  <tr><td><code>POST /extract-text</code></td><td>No</td><td>No metadata templates</td></tr>
+  <tr><td><code>POST /extract-summary</code></td><td>No</td><td>No metadata templates</td></tr>
+  <tr><td><code>POST /extract-template</code></td><td><strong>Yes</strong></td><td><code>load_templates</code> + key validation against doc-metadata service</td></tr>
+  <tr><td><code>POST /batch/extract-text/{jobid}</code></td><td>No</td><td>Text only</td></tr>
+  <tr><td><code>POST /batch/extract-summary/{jobid}</code></td><td>No</td><td>Summarization does not list templates dependency in route</td></tr>
+  <tr><td><code>POST /batch/extract-template/{jobid}</code></td><td><strong>Yes</strong></td><td>Same template loading as single-file template</td></tr>
+  <tr><td><code>POST /batch/process-folder</code></td><td><strong>Yes</strong></td><td>Uses auth dependency in routes module</td></tr>
+  <tr><td><code>GET /templates</code>, <code>GET /templates/{id}</code></td><td><strong>Yes</strong></td><td>Reads cached/API-backed templates with caller token</td></tr>
+</table>
+
+<div class="callout ok"><strong>Summary:</strong> Any workflow that resolves canonical template keys from the document-metadata service (single or batch template extraction, template listing, folder processor) requires a validated Bearer JWT. Raw OCR/text paths do not.</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

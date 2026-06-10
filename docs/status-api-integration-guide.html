@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LP-AI-SERVICES — AIP Status API Integration Guide</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e7ecf3;
+      --muted: #9aa8bc;
+      --accent: #3b82f6;
+      --accent2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+      --code-bg: #0d1117;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    h1 { font-size: 1.75rem; margin: 0 0 0.5rem; font-weight: 700; }
+    h2 {
+      font-size: 1.25rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+      color: #fff;
+    }
+    h3 { font-size: 1.05rem; margin: 1.5rem 0 0.75rem; color: #cbd5e1; }
+    p, li { color: var(--muted); }
+    p strong, li strong { color: var(--text); }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.sync { border-color: var(--warn); color: #fcd34d; }
+    .badge.scope { border-color: var(--accent); color: #93c5fd; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin: 1rem 0;
+    }
+    .card.warn { border-left: 4px solid var(--warn); }
+    .card.ok { border-left: 4px solid var(--accent2); }
+    .card.info { border-left: 4px solid var(--accent); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin: 1rem 0;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+    }
+    th { background: var(--surface2); color: #fff; }
+    td code { font-size: 0.85em; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #c9d1d9;
+    }
+    code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      background: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+    .flow {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      white-space: pre;
+      overflow-x: auto;
+      color: #94a3b8;
+    }
+    .flow em { color: var(--accent2); font-style: normal; }
+    .flow b { color: #fff; }
+    ul { padding-left: 1.25rem; }
+    a { color: #60a5fa; }
+    .two-col { display: grid; gap: 1rem; }
+    @media (min-width: 720px) {
+      .two-col { grid-template-columns: 1fr 1fr; }
+    }
+    .toc a { color: var(--accent); text-decoration: none; }
+    .toc li { margin: 0.35rem 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AIP Status API — Integration Guide</h1>
+    <p class="subtitle">
+      LP-AI-SERVICES batch extract-template progress reporting<br />
+      Document version: May 2026 · Scope: <code>POST /batch/extract-template/{jobid}</code> only
+    </p>
+
+    <div class="badge-row">
+      <span class="badge scope">Outbound: LP-AI → AIP Status Service</span>
+      <span class="badge sync">Synchronous (not async)</span>
+      <span class="badge">~12–14 status events per job (typical)</span>
+    </div>
+
+    <div class="card info toc">
+      <strong style="color:#fff">Contents</strong>
+      <ul>
+        <li><a href="#async">1. Is status reporting async?</a></li>
+        <li><a href="#two-apis">2. Two different APIs (do not confuse)</a></li>
+        <li><a href="#flow">3. End-to-end flow</a></li>
+        <li><a href="#what-changed">4. What was updated in LP-AI-SERVICES</a></li>
+        <li><a href="#request">5. Status API — request (LP-AI sends)</a></li>
+        <li><a href="#response">6. Status API — response (your service returns)</a></li>
+        <li><a href="#batch-response">7. Batch API response (different structure)</a></li>
+        <li><a href="#postman">8. Postman — step by step</a></li>
+        <li><a href="#share">9. What to share with the Status API team</a></li>
+        <li><a href="#config">10. Configuration</a></li>
+        <li><a href="#performance">11. Performance note</a></li>
+      </ul>
+    </div>
+
+    <h2 id="async">1. Is status reporting async?</h2>
+    <div class="card warn">
+      <p><strong>No — it is synchronous today.</strong></p>
+      <p>
+        During batch processing, LP-AI calls <code>report_status_safe()</code> in the <strong>same worker thread</strong>
+        that runs OCR and template mapping. Each call performs a blocking HTTP <code>POST</code> (timeout: 10 seconds)
+        and waits for a response before continuing.
+      </p>
+      <p>
+        Failures are logged as warnings and <strong>do not fail</strong> the batch job. If the status service is slow
+        or unreachable, total batch time increases (up to ~10s per timed-out call).
+      </p>
+      <p><strong>Future option:</strong> fire-and-forget background thread — not implemented yet.</p>
+    </div>
+
+    <h2 id="two-apis">2. Two different APIs (important)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>API</th>
+          <th>Who hosts it</th>
+          <th>Who calls it</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>LP-AI batch</strong><br /><code>POST /batch/extract-template/{jobid}?domain=...</code></td>
+          <td>LP-AI-SERVICES (port 8000)</td>
+          <td>You / Postman / upstream orchestrator</td>
+          <td>Run extraction; returns <code>DocumentsFile</code> JSON</td>
+        </tr>
+        <tr>
+          <td><strong>AIP Status</strong><br /><code>POST {AIP_STATUS_URL}/api/status</code></td>
+          <td><strong>Status API team</strong> (e.g. port 3000)</td>
+          <td><strong>LP-AI automatically</strong> during batch</td>
+          <td>Progress updates; small ack JSON</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="card ok">
+      <p>
+        <strong>Yes — response structures are different.</strong> The batch endpoint returns document extraction results.
+        The status endpoint receives progress events and should return a simple acknowledgment (e.g. <code>{"ok": true}</code>).
+        Your team does <strong>not</strong> get extraction indices from the status API; those come only from the batch response.
+      </p>
+    </div>
+
+    <h2 id="flow">3. End-to-end flow</h2>
+    <div class="flow"><b>You / Postman</b>
+  │
+  │  POST /batch/extract-template/{jobid}?domain=Invoice
+  │  Header: Authorization: Bearer &lt;JWT&gt;
+  ▼
+<b>LP-AI-SERVICES</b> (FastAPI :8000)
+  │
+  ├─► Read uploads/Invoice/{jobid}/ + Input.json
+  ├─► OCR, classify, map keys, write inputJsonFiles/.../jobid.json
+  │
+  │  <em>For each pipeline step (if STATUS_REPORTING_ENABLED=true):</em>
+  ├─► POST {AIP_STATUS_URL}/api/status  ──────────────►  <b>AIP Status Service</b>
+  │       body: jobId, serviceName, status, message,      (your team's server)
+  │             metadata, domain
+  │◄──── 200 + JSON ack (e.g. {"ok": true})
+  │
+  ▼
+<b>HTTP 200</b> to caller with BatchExtractTemplateResponse (documents, indices, validation, etc.)</div>
+
+    <h2 id="what-changed">4. What was updated in LP-AI-SERVICES</h2>
+    <table>
+      <thead>
+        <tr><th>File / area</th><th>Change</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>services/api_client/status_client.py</code></td><td>HTTP client — POST to <code>/api/status</code></td></tr>
+        <tr><td><code>services/status_reporter.py</code></td><td>Helpers; no-op when reporting disabled</td></tr>
+        <tr><td><code>services/status_constants.py</code></td><td><code>serviceName</code> and <code>status</code> enum values</td></tr>
+        <tr><td><code>services/status_context.py</code></td><td>Context for per-file status during batch</td></tr>
+        <tr><td><code>services/batch_processor.py</code></td><td>Hooks on extract-template pipeline only</td></tr>
+        <tr><td><code>api/endpoints.py</code></td><td><code>BATCH_FAILED</code> on batch handler errors</td></tr>
+        <tr><td><code>config/settings.py</code></td><td><code>AIP_STATUS_URL</code>, <code>STATUS_REPORTING_ENABLED</code></td></tr>
+        <tr><td><code>scripts/status_mock_server.py</code></td><td>Local test receiver (dev only)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Status events emitted (typical successful job)</h3>
+    <table>
+      <thead>
+        <tr><th>#</th><th>serviceName</th><th>status</th><th>When</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>BatchProcessor</td><td>BATCH_STARTED</td><td>Job begins</td></tr>
+        <tr><td>2</td><td>TemplateService</td><td>TEMPLATES_LOADED</td><td>Templates fetched from metadata API</td></tr>
+        <tr><td>3</td><td>BatchProcessor</td><td>INPUT_LOADED</td><td>Input.json read</td></tr>
+        <tr><td>4</td><td>ExtractionService</td><td>EXTRACTION_DONE</td><td>Per file — OCR finished</td></tr>
+        <tr><td>5</td><td>ExtractionService</td><td>FILE_SAVED</td><td>Per file — .txt saved under TextData</td></tr>
+        <tr><td>6</td><td>ClassificationService</td><td>DOCTYPE_CLASSIFIED</td><td>Per docid — document type detected</td></tr>
+        <tr><td>7</td><td>TemplateService</td><td>KEYS_LOADED</td><td>Per docid — template keys loaded</td></tr>
+        <tr><td>8</td><td>MappingService</td><td>KEYS_MAPPED</td><td>Per docid — structured/dynamic mapping</td></tr>
+        <tr><td>9</td><td>ValidationService</td><td>VALIDATED or VALIDATION_FAILED</td><td>Per docid — required keys check</td></tr>
+        <tr><td>10</td><td>OutputService</td><td>JSON_SAVED</td><td>Output JSON written to disk</td></tr>
+        <tr><td>11</td><td>OutputService</td><td>FILE_CONVERT_STARTED</td><td>Before external FileConvert GET (pdf/tiff/jpeg)</td></tr>
+        <tr><td>12</td><td>OutputService</td><td>FILE_CONVERT_DONE or FILE_CONVERT_FAILED</td><td>After FileConvert API returns</td></tr>
+        <tr><td>—</td><td>OutputService</td><td>FILE_CONVERT_SKIPPED</td><td>When <code>outputFormat</code> is png (no convert call)</td></tr>
+        <tr><td>13</td><td>BatchProcessor</td><td>BATCH_COMPLETED</td><td>Job finished with at least one successful file</td></tr>
+        <tr><td>14</td><td>BatchProcessor</td><td>BATCH_FAILED</td><td>Handler error, or zero successful files when files were expected</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Fatal errors in the API handler also emit <code>BATCH_FAILED</code> before the HTTP error response is returned.
+    </p>
+
+    <h2 id="request">5. Status API — request body (LP-AI sends)</h2>
+    <p><strong>Method:</strong> <code>POST</code><br />
+       <strong>URL:</strong> <code>{AIP_STATUS_URL}/api/status</code><br />
+       <strong>Headers:</strong> <code>Content-Type: application/json</code>, <code>Accept: application/json</code></p>
+
+    <pre>{
+  "jobId": "Invoice  (1)",
+  "serviceName": "ValidationService",
+  "status": "VALIDATED",
+  "message": "Validation passed for docid Invoice  (1)",
+  "metadata": {
+    "docid": "Invoice  (1)"
+  },
+  "domain": "Invoice"
+}</pre>
+
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>jobId</code></td><td>string</td><td>Yes</td><td>JOBID folder name (same as batch path param)</td></tr>
+        <tr><td><code>serviceName</code></td><td>string</td><td>Yes</td><td>Module name — see table in section 4</td></tr>
+        <tr><td><code>status</code></td><td>string</td><td>Yes</td><td>Pipeline stage code — see section 4</td></tr>
+        <tr><td><code>message</code></td><td>string</td><td>No</td><td>Human-readable detail</td></tr>
+        <tr><td><code>metadata</code></td><td>object</td><td>No</td><td>Extra context (filename, paths, counts, errors)</td></tr>
+        <tr><td><code>domain</code></td><td>string</td><td>No</td><td>Domain query param from batch call (e.g. Invoice)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="response">6. Status API — response (Status team must implement)</h2>
+    <p>LP-AI expects:</p>
+    <ul>
+      <li><strong>HTTP status:</strong> 2xx (typically <code>200 OK</code>)</li>
+      <li><strong>Body:</strong> valid JSON (any shape is parsed; errors only if non-2xx)</li>
+    </ul>
+    <p>Recommended acknowledgment (local mock uses this):</p>
+    <pre>{
+  "ok": true
+}</pre>
+    <p>
+      <strong>Your team defines</strong> how clients <em>read</em> stored status (e.g. <code>GET /api/status?jobId=...</code>).
+      LP-AI does not implement that GET — only outbound POST.
+    </p>
+
+    <h2 id="batch-response">7. Batch API response (different — LP-AI returns to caller)</h2>
+    <p>When you call extract-template, you get <strong>extraction results</strong>, not status events:</p>
+    <pre>{
+  "DocumentsFile": {
+    "documents": [
+      {
+        "success": true,
+        "jobid": "Invoice  (1)",
+        "name": "invoice",
+        "path": "...",
+        "IndicesCount": "11",
+        "docTypeId": 6,
+        "document_type": "invoice",
+        "documentIndices": [
+          { "name": "invoice_number", "indexId": 73, "value": "64713590" }
+        ],
+        "validation_passed": true,
+        "message": "...",
+        "timestamp": "2026-05-17T..."
+      }
+    ]
+  }
+}</pre>
+
+    <h2 id="postman">8. Postman — step by step</h2>
+
+    <h3>Scenario A — Full test (recommended)</h3>
+    <ol>
+      <li>Start local status mock (optional): <code>python scripts/status_mock_server.py</code></li>
+      <li>Set <code>.env</code>: <code>AIP_STATUS_URL=http://localhost:3000</code>, <code>STATUS_REPORTING_ENABLED=true</code></li>
+      <li>Start LP-AI: <code>python main.py</code></li>
+      <li>
+        <strong>Request — trigger batch (this also sends all status POSTs automatically):</strong>
+        <pre>POST http://localhost:8000/batch/extract-template/Invoice%20%20(1)?domain=Invoice
+
+Headers:
+  Authorization: Bearer &lt;your-valid-jwt&gt;</pre>
+      </li>
+      <li>Inspect batch response body — <code>DocumentsFile.documents</code></li>
+      <li>Inspect status events — <code>GET http://localhost:3000/api/status</code> (mock only) or your team's GET API</li>
+    </ol>
+
+    <h3>Scenario B — Test status API only (simulate LP-AI)</h3>
+    <p>Use this to give the Status team a single sample call without running the full batch:</p>
+    <pre>POST http://localhost:3000/api/status
+
+Headers:
+  Content-Type: application/json
+
+Body (raw JSON):
+{
+  "jobId": "REQ-1001",
+  "serviceName": "ValidationService",
+  "status": "VALIDATED",
+  "domain": "E-COMMERCE",
+  "message": "OK",
+  "metadata": { "fields": ["email"] }
+}</pre>
+
+    <h3>Scenario C — Status reporting off</h3>
+    <p><code>STATUS_REPORTING_ENABLED=false</code> → batch works; no POSTs to status service; faster (~22s vs ~50s locally if mock is slow).</p>
+
+    <h2 id="share">9. What to share with the Status API team</h2>
+    <div class="card ok">
+      <p>Send them this checklist:</p>
+      <ul>
+        <li><strong>Contract:</strong> Implement <code>POST /api/status</code> accepting the request body in section 5.</li>
+        <li><strong>Response:</strong> Return HTTP 200 + JSON ack quickly (&lt; 1s recommended).</li>
+        <li><strong>Base URL:</strong> US hosted <code>AIP_STATUS_URL=http://3.151.229.56:3000</code> (set in LP-AI <code>.env</code>).</li>
+        <li><strong>Read API:</strong> They document <code>GET</code> (or UI) to query by <code>jobId</code> + optional <code>domain</code>.</li>
+        <li><strong>Enums:</strong> Confirm <code>serviceName</code> and <code>status</code> values in section 4 — align if their spec differs.</li>
+        <li><strong>Volume:</strong> ~12 POSTs per extract-template job; more if multiple files/docids.</li>
+        <li><strong>Auth:</strong> LP-AI does not send Bearer token to status API today — agree if they need API key/header.</li>
+        <li><strong>Attachment:</strong> This HTML file + sample captured JSON from <code>GET /api/status</code> after a test run.</li>
+      </ul>
+    </div>
+
+    <h2 id="config">10. Configuration (.env)</h2>
+    <p><strong>US / hosted (production):</strong></p>
+    <pre>AIP_STATUS_URL=http://3.151.229.56:3000
+STATUS_REPORTING_ENABLED=true</pre>
+    <p><strong>Local mock (optional dev only):</strong></p>
+    <pre>AIP_STATUS_URL=http://localhost:3000
+STATUS_REPORTING_ENABLED=true
+# python scripts/status_mock_server.py</pre>
+    <p>Related: <code>DOC_METADATA_SERVICE_BASE_URL=http://3.151.229.56:8096</code> · Full workspace <code>.env</code> → <code>Documentation/8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html</code> · Architecture → <code>Documentation/14_STATUS_API_FUNCTIONALITY.html</code></p>
+    <table>
+      <thead>
+        <tr><th>Variable</th><th>Default in code</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>AIP_STATUS_URL</code></td><td><code>http://localhost:3000</code></td><td>Status service base URL (US hosted: <code>http://3.151.229.56:3000</code>)</td></tr>
+        <tr><td><code>STATUS_REPORTING_ENABLED</code></td><td><code>false</code></td><td>Master switch for outbound status POSTs on extract-template batch</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="performance">11. Performance note</h2>
+    <div class="card warn">
+      <p>
+        With reporting <strong>on</strong> and a slow/unreachable status host, batch time increases because each step
+        <strong>waits</strong> for HTTP (up to 10s timeout per call). With reporting <strong>off</strong>, only extraction/AI time applies.
+      </p>
+      <p>
+        Production should use a fast status service so overhead stays small (~1–3s total for ~12 calls).
+      </p>
+    </div>
+
+    <p style="margin-top:3rem;font-size:0.85rem;color:#64748b">
+      LP-AI-SERVICES · Status API integration · Open this file in any browser (File → Open).
+    </p>
+  </div>
+</body>
+</html>

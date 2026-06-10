@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>6 — Batch Processing API (Detailed) — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html" class="active">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>6 — Batch processing (detailed reference)</h1>
+<p class="muted">CV_Insight drops scanned files under <code>uploads/&lt;domain&gt;/&lt;jobid&gt;/</code>. AIP reads <code>Input.json</code>, OCRs every file, writes <code>TextData/*.txt</code>, then (for template jobs) maps text to template indices and writes <code>inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code>.</p>
+<div class="callout ok">
+  <strong>Status reporting:</strong> When <code>STATUS_REPORTING_ENABLED=true</code>, extract-template jobs POST progress to an external AIP Status Service. Full flow, methods, and diagrams → <a href="14_STATUS_API_FUNCTIONALITY.html">doc 14</a>.
+</div>
+
+<h2>1. HTTP endpoints</h2>
+<table>
+  <tr><th>Method</th><th>URL</th><th>Query</th><th>Auth</th><th>Response model</th></tr>
+  <tr><td>POST</td><td><code>/batch/extract-text/{jobid}</code></td><td><code>domain</code> (required)</td><td>None</td><td><code>BatchProcessingResponse</code></td></tr>
+  <tr><td>POST</td><td><code>/batch/extract-template/{jobid}</code></td><td><code>domain</code> (required)</td><td><code>Authorization: Bearer &lt;JWT&gt;</code></td><td><code>BatchExtractTemplateResponse</code></td></tr>
+  <tr><td>POST</td><td><code>/batch/extract-summary/{jobid}</code></td><td><code>domain</code> (required)</td><td>None</td><td><code>BatchProcessingResponse</code></td></tr>
+  <tr><td>POST</td><td><code>/batch/process-folder</code></td><td>—</td><td>Bearer JWT</td><td><code>FolderProcessResponse</code></td></tr>
+</table>
+
+<h3>Example request (template batch)</h3>
+<pre>POST /batch/extract-template/Salary%20Slip%20%20(10)?domain=SalarySlip
+Host: localhost:8000
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+Content-Length: 0</pre>
+<p>No request body. <code>jobid</code> is the folder name under uploads. <code>domain</code> is the parent folder (e.g. <code>SalarySlip</code>, <code>Invoice</code>).</p>
+
+<div class="callout warn">
+  <strong><code>domain</code> sanitization:</strong> Must match <code>[A-Za-z0-9._-]+</code>. Rejected: empty, <code>..</code>, slashes. The query <code>domain</code> is the workspace partition — not necessarily the <code>"domain"</code> field inside <code>Input.json</code>.
+</div>
+
+<h2>2. JOBID folder structure on disk</h2>
+
+<h3>2a. Flat layout (<code>hasSubFolder: false</code>)</h3>
+<p>One logical document per JOBID. All files sit directly in the job folder.</p>
+<pre>app/data/Workspaces/
+├── uploads/
+│   └── &lt;domain&gt;/                          e.g. SalarySlip
+│       └── &lt;jobid&gt;/                         e.g. "Salary Slip  (10)"
+│           ├── Input.json                  REQUIRED — batch metadata
+│           ├── Salary Slip  (10).jpg       source file(s)
+│           └── TextData/                   created by AIP
+│               └── Salary Slip  (10).txt   per-file OCR output
+├── inputJsonFiles/
+│   └── &lt;domain&gt;/
+│       └── &lt;jobid&gt;.json                   API + disk output (template)
+└── failureCases/                           only if validation fails (see §5)
+    └── &lt;domain&gt;/
+        └── &lt;jobid&gt;.json</pre>
+
+<h3>2b. Subfolder layout (<code>hasSubFolder: true</code>)</h3>
+<p>Each immediate subfolder under <code>jobid</code> is a separate <strong>docid</strong>. Template extraction runs once per docid (combined text from files in that subfolder).</p>
+<pre>app/data/Workspaces/uploads/&lt;domain&gt;/&lt;jobid&gt;/
+├── Input.json
+├── TextData/
+│   ├── DocA/
+│   │   └── page1.txt
+│   └── DocB/
+│       └── scan.txt
+├── DocA/                    docid = "DocA"
+│   ├── page1.pdf
+│   └── page2.pdf
+└── DocB/                    docid = "DocB"
+    └── scan.jpg</pre>
+<p>Skipped when scanning: <code>TextData</code> directory, <code>Input.json</code>, <code>*.txt</code> files.</p>
+
+<h3>2c. Optional embedded images (batch)</h3>
+<p>When <code>EMBEDDED_IMAGE_STORE=true</code> in <code>.env</code>:</p>
+<pre>app/data/Workspaces/Embedded Images/&lt;domain&gt;/&lt;jobid&gt;/embedded images/
+  └── &lt;source_stem&gt;_page1_img1.png</pre>
+
+<h2>3. Input.json (required)</h2>
+<p>Location: <code>uploads/&lt;domain&gt;/&lt;jobid&gt;/Input.json</code> only (not in subfolders).</p>
+
+<h3>Required fields</h3>
+<table>
+  <tr><th>Field</th><th>Type</th><th>Purpose</th></tr>
+  <tr><td><code>scannedFileCount</code></td><td>int</td><td>Expected file count from upstream scanner (informational).</td></tr>
+  <tr><td><code>outputFormat</code></td><td>string</td><td>Target for post-batch <strong>FileConvert</strong> API (<code>pdf</code>, <code>jpeg</code>, <code>tiff</code>, <code>png</code>). Does <strong>not</strong> filter which files AIP extracts.</td></tr>
+  <tr><td><code>output</code></td><td>string</td><td><code>single</code> → FileConvert <code>single=true</code>; other values → <code>single=false</code>.</td></tr>
+  <tr><td><code>hasSubFolder</code> or <code>hasSubfolder</code></td><td>bool</td><td>Enables subfolder = docid grouping.</td></tr>
+</table>
+
+<h3>Optional fields (echoed into template JSON)</h3>
+<table>
+  <tr><th>Input.json key</th><th>Normalized to</th></tr>
+  <tr><td><code>append</code> / <code>appendToDoc</code></td><td><code>append</code></td></tr>
+  <tr><td><code>delete_images</code> / <code>deleteImages</code></td><td><code>delete_images</code></td></tr>
+</table>
+
+<h3>Example Input.json (Salary Slip sample)</h3>
+<pre>{
+  "scannedFileCount": 1,
+  "outputFormat": "jpg",
+  "hasSubFolder": false,
+  "subFolderCount": 0,
+  "output": "single",
+  "appendToDoc": true,
+  "deleteImages": false,
+  "username": "...",
+  "password": "...",
+  "domain": "Salary Slip"
+}</pre>
+<p><code>username</code> / <code>password</code> / <code>domain</code> inside Input.json are for upstream systems — AIP batch code does not use them for extraction.</p>
+
+<h2>4. End-to-end batch flow</h2>
+<div class="mermaid">
+flowchart TD
+  A[POST /batch/extract-* / jobid + domain] --> B{JOBID folder exists?}
+  B -->|no| E[HTTP 200 success false or error doc]
+  B -->|yes| C[Read Input.json]
+  C --> D[List all files under tree]
+  D --> V[Validate ext + size per file]
+  V --> F[Per file: OCR → save TextData/*.txt]
+  F --> G{extraction_type}
+  G -->|extract-text| H[Combine raw text + write jobid.json + raw_text.txt]
+  G -->|extract-summary| I[Summarize combined text]
+  G -->|extract-template| J[Group by docid]
+  J --> K[detect_document_type + extract_structured_data per docid]
+  K --> L[Build documentIndices + validate_required_keys]
+  L --> M[Write inputJsonFiles or failureCases JSON]
+  M --> N[Optional FileConvert API if outputFormat not png]
+  N --> O[Return HTTP response body]
+</div>
+
+<h3>Per-file processing note (template &amp; summary batches)</h3>
+<p>For <code>extract-template</code> and <code>extract-summary</code>, each file is still processed with <code>process_type=extract-text</code> first (OCR only). Structured mapping or summarization runs on <strong>combined</strong> text after all files finish.</p>
+
+<h2>5. Exact HTTP response structures</h2>
+
+<h3>5a. POST <code>/batch/extract-template/{jobid}</code></h3>
+<p>Response type: <code>BatchExtractTemplateResponse</code>. Top-level key is exactly <code>DocumentsFile</code> (capital D and F).</p>
+
+<h4>Success example (single docid, validation passed)</h4>
+<pre>{
+  "DocumentsFile": {
+    "documents": [
+      {
+        "success": true,
+        "jobid": "Salary Slip  (10)",
+        "name": "salary_slip",
+        "path": "D:\\...\\uploads\\SalarySlip\\Salary Slip  (10)\\*.*",
+        "IndicesCount": "13",
+        "docTypeId": 5,
+        "document_type": "salary_slip",
+        "documentIndices": [
+          { "name": "company_name", "indexId": 60, "value": "Vision India Staffing Pvt Ltd" },
+          { "name": "employee_name", "indexId": 61, "value": "MUKESH CHANDRA" },
+          { "name": "employee_id", "indexId": 62, "value": "11121032" },
+          { "name": "designation", "indexId": 63, "value": "DRAFTSMAN ENGINEER" },
+          { "name": "pay_period", "indexId": 64, "value": "September, 2014" },
+          { "name": "date_of_joining", "indexId": 65, "value": "01 Jun 2012" },
+          { "name": "bank_name", "indexId": 66, "value": "Punjab National Bank" },
+          { "name": "bank_account_number", "indexId": 67, "value": "1120000400032607" },
+          { "name": "gross_salary", "indexId": 68, "value": "12,096.00" },
+          { "name": "salary_days", "indexId": 69, "value": "{\"present_days\": \"26\", \"arrear_days\": \"0.00\"}" },
+          { "name": "net_salary", "indexId": 70, "value": "10,408.00" },
+          { "name": "earnings", "indexId": 71, "value": "[{\"type\": \"Basic\", \"amount\": \"10,046.00\", \"arrears\": \"0.00\"}, ...]" },
+          { "name": "deduction", "indexId": 72, "value": "[{\"type\": \"PF\", \"amount\": \"1,206.00\"}, ...]" }
+        ],
+        "append": true,
+        "delete_images": false,
+        "validation_passed": true,
+        "message": "Successfully processed 1 of 1 files. All required keys are mapped.",
+        "timestamp": "2026-05-15T13:36:41.856174"
+      }
+    ]
+  }
+}</pre>
+
+<h4>Empty field handling (<code>EMPTY_FIELD_HANDLING</code> in <code>.env</code>)</h4>
+<p>When <code>EMPTY_FIELD_HANDLING=true</code>, entries in <code>documentIndices</code> whose <code>value</code> is empty or whitespace-only are <strong>omitted</strong> from the HTTP response and from the written <code>{jobid}.json</code>. <code>IndicesCount</code> reflects the returned list length. <code>validation_passed</code> is still computed on the full extraction (before filtering). When <code>false</code> (default if unset), all template keys are included with <code>value: ""</code> when unmapped.</p>
+
+<h4>Multiple docids (<code>hasSubFolder: true</code>)</h4>
+<p><code>documents</code> array has <strong>one entry per subfolder</strong>. Each entry has its own <code>documentIndices</code>, <code>validation_passed</code>, and <code>path</code> pointing to <code>.../jobid/SubFolderName/*.*</code>.</p>
+
+<h4>Error example (folder missing)</h4>
+<pre>{
+  "DocumentsFile": {
+    "documents": [
+      {
+        "success": false,
+        "jobid": "MissingJob",
+        "name": "",
+        "path": "",
+        "IndicesCount": "0",
+        "docTypeId": null,
+        "document_type": null,
+        "documentIndices": [],
+        "append": null,
+        "delete_images": null,
+        "validation_passed": null,
+        "message": "JOBID_FOLDER_NOT_FOUND: The JOBID folder 'MissingJob' was not found...",
+        "timestamp": "2026-05-15T14:00:00.000000"
+      }
+    ]
+  }
+}</pre>
+<p>HTTP status is still <strong>200</strong> for this error shape (document object with <code>success: false</code>).</p>
+
+<h3>5b. POST <code>/batch/extract-text/{jobid}</code></h3>
+<p>Response type: <code>BatchProcessingResponse</code>.</p>
+<pre>{
+  "success": true,
+  "jobid": "Salary Slip  (10)",
+  "output_file": "D:\\...\\inputJsonFiles\\SalarySlip\\Salary Slip  (10).json",
+  "raw_text": "=== Salary Slip  (10).jpg ===\nVision India Staffing...\n",
+  "raw_text_file": "D:\\...\\uploads\\SalarySlip\\Salary Slip  (10)\\TextData\\Salary Slip  (10)_raw_text.txt",
+  "files": [
+    {
+      "filename": "Salary Slip  (10).jpg",
+      "text": "Vision India Staffing Pvt Ltd\n\nPAY - SLIP\n...",
+      "accuracy": 92.5,
+      "txt_file": "D:\\...\\TextData\\Salary Slip  (10).txt"
+    }
+  ],
+  "message": "Successfully processed 1 of 1 files",
+  "timestamp": "2026-05-15T14:00:00.000000",
+  "extraction_type": "extract-text",
+  "total_files": 1,
+  "successful": 1,
+  "failed": 0,
+  "processing_time": 12.34
+}</pre>
+<p>Fields omitted when unset follow Pydantic <code>exclude_unset</code> — optional fields may be absent in JSON.</p>
+
+<h4>Per-file failure inside batch</h4>
+<pre>{
+  "filename": "bad_file.xyz",
+  "status": "failed",
+  "error": "UNSUPPORTED_FILE_TYPE: The file type 'xyz' is not supported..."
+}</pre>
+
+<h3>5c. POST <code>/batch/extract-summary/{jobid}</code></h3>
+<p>Same outer shape as extract-text, plus top-level:</p>
+<pre>{
+  "success": true,
+  "jobid": "...",
+  "summary": "This document set contains...",
+  "output_file": "...",
+  "raw_text": "...",
+  "files": [ ... ],
+  "extraction_type": "extract-summary",
+  ...
+}</pre>
+<p>Summary is generated from <strong>all successful files' text combined</strong> (not per-file summaries).</p>
+
+<h2>6. On-disk JSON vs HTTP response</h2>
+<table>
+  <tr><th>Mode</th><th>HTTP body</th><th>File written</th></tr>
+  <tr><td>extract-template</td><td><code>DocumentsFile</code> only</td><td><code>inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code> — same <code>DocumentsFile</code> structure</td></tr>
+  <tr><td>extract-text / summary</td><td><code>BatchProcessingResponse</code></td><td><code>inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code> — includes <code>files[]</code>, stats, <code>raw_text</code></td></tr>
+</table>
+
+<h2>7. failureCases routing</h2>
+<table>
+  <tr><th>Scenario</th><th>Where JSON is saved</th></tr>
+  <tr><td>Single docid + <code>validation_passed: false</code></td><td><strong>Only</strong> <code>failureCases/&lt;domain&gt;/&lt;jobid&gt;.json</code> (not inputJsonFiles)</td></tr>
+  <tr><td>Multiple docids + some invalid</td><td>Main file: <code>inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json</code>; failed docids also under <code>failureCases/&lt;domain&gt;/&lt;jobid&gt;/&lt;docid&gt;/</code></td></tr>
+  <tr><td>Per-file OCR failure</td><td>Job continues; failed files in <code>files[]</code> with <code>status: failed</code></td></tr>
+</table>
+
+<h2>8. Concurrency and locking</h2>
+<p>Same <code>jobid</code> cannot run two batch jobs in parallel — an asyncio <code>Lock</code> per normalized jobid serializes requests. Processing runs in a thread pool (<code>run_in_executor</code>) so the API stays responsive.</p>
+
+<h2>9. Post-batch FileConvert</h2>
+<p>After success, if <code>outputFormat</code> is <code>pdf</code>, <code>tiff</code>, or <code>jpeg</code> (not <code>png</code>), AIP calls:</p>
+<pre>GET http://3.151.229.56:5050/api/Test/FileConvert
+  ?rootFolder=/app/data/Workspaces/uploads/{domain}/{jobid}
+  &amp;formatType={outputFormat}
+  &amp;single={true|false}</pre>
+<p>Failure is logged only — the batch job is not failed.</p>
+
+<h2>10. Related docs</h2>
+<ul>
+  <li><a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">§9 Paths &amp; validation</a> — path constants and rules</li>
+  <li><a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">§10 Compression</a> — image size before OCR</li>
+  <li><a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">§8 .env</a> — <code>MAX_FILE_SIZE_MB</code>, <code>EMBEDDED_IMAGE_*</code></li>
+  <li><a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">§7 Auth &amp; templates</a> — Bearer token for extract-template batch</li>
+</ul>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

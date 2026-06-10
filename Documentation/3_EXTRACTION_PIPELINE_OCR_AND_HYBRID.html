@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3 — OCR &amp; Hybrid Pipeline — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html" class="active">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>Extraction pipeline — OCR &amp; hybrid behavior</h1>
+<p class="muted">Step-by-step behavior implemented in <code>services/extraction/*</code>, <code>services/ai/ai_service.py</code>, and callers in <code>api/endpoints.py</code> / <code>services/batch_processor.py</code>.</p>
+
+<h2>Images → <code>process_image_hybrid</code> → <code>extract_with_ai</code></h2>
+<ol>
+  <li><strong>Entry:</strong> Any non-PDF non-DOCX path routed as an image uses <code>process_image_hybrid</code> (<code>services/extraction/image_extractor.py</code>).</li>
+  <li><strong>Format branches:</strong> TIFF pages are rasterized to temporary PNGs per page; GIF uses the first frame; other formats call <code>extract_with_ai(path)</code> directly.</li>
+  <li><strong>Vision OCR:</strong> <code>AIService.extract_with_ai</code> base64-encodes the image (with optional compression), sends chat completion with OCR prompt, then parses model output via <code>parse_ai_response_with_confidence</code> in <code>utils/accuracy.py</code>.</li>
+  <li><strong>Output:</strong> Tuple of text and confidence (used as accuracy for image-only flows).</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+  IMG[Image file]
+  HY[process_image_hybrid]
+  AI[extract_with_ai vision model]
+  OUT[Text + confidence]
+  IMG --> HY --> AI --> OUT
+</div>
+
+<h2>PDF — sample first 5 pages → Native / AI / Hybrid (+ Enhanced)</h2>
+<p><code>DocumentProcessor.process_pdf_hybrid</code> (<code>processor.py</code>) opens the PDF with Pdfium and scans up to <strong>five</strong> leading pages. For each page it reads native text length; if stripped length <strong>&gt; 50</strong> characters it counts as a text page, otherwise an image-like page.</p>
+<table>
+  <tr><th>Condition (first 5 pages)</th><th>Method label</th><th>Implementation</th></tr>
+  <tr><td>All 5 pages text-heavy</td><td><code>Native</code></td><td><code>extract_pdf_native</code></td></tr>
+  <tr><td>All 5 pages not text-heavy</td><td><code>AI</code></td><td><code>extract_pdf_ai</code></td></tr>
+  <tr><td>Mixed</td><td><code>Hybrid</code></td><td><code>extract_pdf_page_level_hybrid</code> — per-page native vs OCR merge</td></tr>
+</table>
+
+<h3>Enhanced PDF path (<code>process_pdf_hybrid_enhanced</code>)</h3>
+<p>Used by API and batch flows. It inspects the <strong>first 3 pages</strong> for Pdfium image objects:</p>
+<ul>
+  <li>If any embedded images exist → <code>extract_pdf_page_level_hybrid_enhanced</code> (runs hybrid logic including embedded bitmap extraction and OCR).</li>
+  <li>If none → falls back to standard <code>process_pdf_hybrid</code> decision tree above.</li>
+</ul>
+<div class="callout warn"><strong>Note:</strong> The “sample” window differs: routing uses 5 pages for text-vs-scan counts; the enhanced gate uses 3 pages for embedded-image detection.</div>
+
+<h2>DOCX — <code>python-docx</code> + <code>docx2txt</code> + embedded images</h2>
+<ol>
+  <li><strong>Native text:</strong> <code>Document(docx_path)</code> walks paragraphs and table cells; non-empty strings accumulate into native text parts.</li>
+  <li><strong>Embedded pictures:</strong> <code>docx2txt.process(docx_path, temp_dir)</code> unpacks images; sorted image files are capped by <code>EMBEDDED_IMAGE_COUNT</code> from settings.</li>
+  <li><strong>OCR each image:</strong> Each kept image is optionally copied to batch embedded-images folder, then passed to <code>extract_with_ai</code>. Lines are appended as <code>[Image: filename]</code> blocks.</li>
+  <li><strong>Accuracy:</strong> Weighted blend of native paragraph accuracy and average AI confidences by character share (see guide 4).</li>
+</ol>
+
+<h2>Structured extraction from text only</h2>
+<p>After plain text exists, template endpoints call into <code>services/ai</code>:</p>
+<ul>
+  <li><strong>Detection:</strong> <code>detect_document_type(text)</code> when client did not pin <code>document_type</code>.</li>
+  <li><strong>Template-guided:</strong> <code>extract_structured_data(text, document_type, template_key_names)</code> when metadata keys are available.</li>
+  <li><strong>Fallback:</strong> <code>extract_dynamic_key_value_pairs(text)</code> for unknown / “others” types.</li>
+  <li><strong>Validation:</strong> <code>validate_required_keys</code> (<code>utils/validation_utils.py</code>) compares populated keys vs template required flags using auth-backed template metadata.</li>
+</ul>
+<div class="callout ok">Structured extraction never bypasses Stage&nbsp;1: the LLM always consumes the hybrid OCR/native transcript rather than reading raw PDF bytes directly (except inside PDF image tiles during OCR).</div>
+
+<h2>Batch — per file then combined template per docid</h2>
+<ol>
+  <li><strong>Enumerate files:</strong> <code>BatchProcessor.process_jobid</code> lists candidates respecting <code>hasSubFolder</code>, skips metadata/text-only skips per implementation.</li>
+  <li><strong>Per-file extraction:</strong> For template or summary batch jobs, internal <code>process_type</code> still runs the text extractor (<code>extract-text</code> stage) per file; results carry <code>extraction.text</code>.</li>
+  <li><strong>Text artifacts:</strong> Each success writes <code>{basename}.txt</code> under <code>&lt;jobid&gt;/TextData/</code> or <code>TextData/&lt;subfolder&gt;/</code>.</li>
+  <li><strong>Template aggregation:</strong> Files grouped by docid (JOBID root vs subfolder name). Combined text joins successful extracts with blank-line separators; one structured document object is produced per docid (<code>DocumentsFile.documents[]</code>).</li>
+</ol>
+<div class="mermaid">
+flowchart TB
+  subgraph perfile [Per file]
+    F1[File N]
+    X[Hybrid extract — PDF enhanced DOCX image]
+    TX[extraction.text + .txt in TextData]
+  end
+  subgraph combine [Template batch only]
+    G[Group by docid]
+    C[Concatenate texts]
+    ST[detect + structured extraction]
+    DOC[documentIndices + validation]
+  end
+  F1 --> X --> TX
+  TX --> G --> C --> ST --> DOC
+</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

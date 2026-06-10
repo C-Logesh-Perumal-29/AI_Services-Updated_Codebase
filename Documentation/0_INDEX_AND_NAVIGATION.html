@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0 — Index &amp; Navigation — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html" class="active">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>AI Extraction Platform (AIP) — Documentation Index</h1>
+<p class="muted">Document Text Extractor / AI Extraction API Service — end-to-end reference for developers and operators. Generated from codebase analysis (FastAPI, hybrid OCR, batch JOBID flow).</p>
+<div class="callout ok">
+  <strong>Deep-dive chapters:</strong> Batch API → <a href="6_BATCH_PROCESSING_API_REFERENCE.html">doc 6</a>. Status API + architecture → <a href="14_STATUS_API_FUNCTIONALITY.html">doc 14</a>. Live <code>.env</code> (US URLs, redacted secrets) → <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">doc 8</a>. JOBID paths → <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">doc 9</a>. Utilities → <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">doc 10</a>.
+</div>
+<div class="callout warn">
+  <strong>US deployment defaults (from workspace <code>.env</code>):</strong> LLM <code>BASE_URL=http://61.246.9.81:10001/v1</code> · Metadata <code>http://3.151.229.56:8096</code> · Status <code>http://3.151.229.56:3000</code> (enable <code>STATUS_REPORTING_ENABLED=true</code> for batch progress).
+</div>
+
+<h2>What this service does</h2>
+<p>The platform extracts text and structured fields from <strong>PDF</strong>, <strong>DOCX</strong>, and <strong>images</strong> using a <strong>hybrid</strong> strategy: native text where possible, vision-model OCR where needed. Optional steps map text to template keys (invoice, salary slip, etc.) via an LLM and external document-metadata APIs.</p>
+
+<div class="mermaid">
+flowchart TB
+  subgraph clients [Clients]
+    UI[CV_Insight / File Manager UI]
+    API[REST clients]
+  end
+  subgraph aip [AIP FastAPI]
+    SF[Single-file endpoints]
+    BAT[Batch JOBID endpoints]
+  end
+  subgraph external [External]
+    LLM[OpenAI-compatible vision/LLM]
+    META[Doc Metadata Service]
+  end
+  UI --> BAT
+  API --> SF
+  API --> BAT
+  SF --> LLM
+  BAT --> LLM
+  BAT --> META
+  SF --> META
+</div>
+
+<h2>Documentation map (read in order)</h2>
+<div class="card-grid">
+  <a class="doc-card" href="1_AI_OCR_SERVICES_USECASE.html"><span class="card-num">01</span><h3>Use cases</h3><p>Who uses what; extract-text vs template vs summary</p></a>
+  <a class="doc-card" href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html"><span class="card-num">02</span><h3>Architecture</h3><p>Modules, services, data flow</p></a>
+  <a class="doc-card" href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html"><span class="card-num">03</span><h3>OCR pipeline</h3><p>PDF/DOCX/image paths; two-stage extraction</p></a>
+  <a class="doc-card" href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html"><span class="card-num">04</span><h3>Accuracy &amp; methods</h3><p>Native vs AI scores; method selection rules</p></a>
+  <a class="doc-card" href="5_SINGLE_FILE_API_REFERENCE.html"><span class="card-num">05</span><h3>Single-file API</h3><p>Endpoints, request/response JSON</p></a>
+  <a class="doc-card" href="6_BATCH_PROCESSING_API_REFERENCE.html"><span class="card-num">06</span><h3>Batch API</h3><p>JOBID, Input.json, output JSON shape</p></a>
+  <a class="doc-card" href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html"><span class="card-num">07</span><h3>Templates &amp; auth</h3><p>JWT, metadata APIs, caching</p></a>
+  <a class="doc-card" href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html"><span class="card-num">08</span><h3>Config &amp; limits</h3><p>.env, models, token limits, file size</p></a>
+  <a class="doc-card" href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html"><span class="card-num">09</span><h3>Paths &amp; validation</h3><p>uploads, TextData, inputJsonFiles</p></a>
+  <a class="doc-card" href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html"><span class="card-num">10</span><h3>Utilities</h3><p>Compression, chunking, DOCX libs</p></a>
+  <a class="doc-card" href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html"><span class="card-num">11</span><h3>Libraries &amp; license</h3><p>requirements.txt, licenses</p></a>
+  <a class="doc-card" href="12_LOGGING_METRICS_AND_OBSERVABILITY.html"><span class="card-num">12</span><h3>Logs &amp; metrics</h3><p>CSV history, /metrics</p></a>
+  <a class="doc-card" href="13_PRODUCTION_READINESS_SUMMARY.html"><span class="card-num">13</span><h3>Production readiness</h3><p>Readiness checklist and gaps</p></a>
+  <a class="doc-card" href="14_STATUS_API_FUNCTIONALITY.html"><span class="card-num">14</span><h3>Status API</h3><p>Architecture, flow, methods, events, diagrams</p></a>
+</div>
+
+<h2>Quick reference — HTTP endpoints</h2>
+<div class="table-wrap"><table>
+  <tr><th>Method</th><th>Path</th><th>Auth</th></tr>
+  <tr><td>GET</td><td><code>/</code>, <code>/health</code>, <code>/metrics</code></td><td>No</td></tr>
+  <tr><td>POST</td><td><code>/extract-text</code>, <code>/extract-summary</code></td><td>No</td></tr>
+  <tr><td>POST</td><td><code>/extract-template</code></td><td>Bearer JWT</td></tr>
+  <tr><td>POST</td><td><code>/batch/extract-text/{jobid}?domain=</code></td><td>No</td></tr>
+  <tr><td>POST</td><td><code>/batch/extract-template/{jobid}?domain=</code></td><td>Bearer JWT</td></tr>
+  <tr><td>POST</td><td><code>/batch/extract-summary/{jobid}?domain=</code></td><td>No</td></tr>
+  <tr><td>POST</td><td><code>/batch/process-folder</code></td><td>Bearer JWT</td></tr>
+  <tr><td>GET</td><td><code>/templates</code>, <code>/templates/{id}</code></td><td>Bearer JWT</td></tr>
+</table></div>
+
+<h2>Entry point</h2>
+<pre>python main.py   # starts uvicorn on FASTAPI_HOST:FASTAPI_PORT
+# OpenAPI: http://&lt;host&gt;:&lt;port&gt;/docs</pre>
+
+<div class="callout ok">
+  <strong>Tip:</strong> Open any HTML file in a browser. Mermaid diagrams require internet (CDN) on first load.
+</div>
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+timestamp,filename,method,endpoint,extraction_time_taken,total_time_taken,document_type,document_type_detection_time_taken,mapping_time_taken,summary_time_taken,extraction_accuracy,document_type_detection_confidence,total_words,total_characters,error_message
+2026-05-20T13:03:40.830264,Cheque  (1).jpg,AI OCR,/batch/extract-template,4.85s,4.85s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,61,306,N/A
+2026-05-20T13:04:17.742633,Invoice  (1).jpg,AI OCR,/batch/extract-template,5.82s,5.82s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,126,1011,N/A
+2026-05-20T15:37:32.110013,Invoice  (3).jpg,AI OCR,/batch/extract-template,17.90s,17.90s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,113,993,N/A
+2026-05-25T12:17:32.112364,Invoice  (5).jpg,AI OCR,/batch/extract-template,8.06s,8.06s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,118,979,N/A
+2026-05-28T10:40:24.927968,Invoice  (5).jpg,AI OCR,/batch/extract-template,7.51s,7.51s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,118,978,N/A
+2026-05-28T10:43:08.979943,Invoice  (5).jpg,AI OCR,/batch/extract-template,5.78s,5.78s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,118,986,N/A
+2026-05-28T10:55:01.092636,Invoice  (5).jpg,AI OCR,/batch/extract-template,6.02s,6.02s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,118,981,N/A
+2026-05-28T10:56:30.492033,Invoice  (5).jpg,AI OCR,/batch/extract-template,5.29s,5.29s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,118,979,N/A
+2026-05-28T10:57:48.497584,Invoice  (4).jpg,AI OCR,/batch/extract-template,5.51s,5.51s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,104,916,N/A
+2026-05-28T11:15:36.080733,319000520_page-0001.jpg,AI OCR,/batch/extract-template,15.02s,15.02s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,407,3076,N/A
+2026-05-28T14:53:15.193322,319000520_page-0001.jpg,AI OCR,/batch/extract-template,15.82s,15.82s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,413,2714,N/A
+2026-05-28T14:55:38.191225,319000520_page-0001.jpg,AI OCR,/batch/extract-template,13.34s,13.34s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,396,2663,N/A
+2026-05-28T16:43:41.335856,319000520_page-0001.jpg,AI OCR,/batch/extract-template,15.96s,15.96s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,419,3188,N/A
+2026-05-28T16:50:02.840499,319000520_page-0001.jpg,AI OCR,/batch/extract-template,14.90s,14.90s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,410,3046,N/A
+2026-05-29T13:17:24.353328,319000520_page-0001.jpg,AI OCR,/batch/extract-template,16.18s,16.18s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,412,2772,N/A
+2026-05-29T13:19:29.311270,Invoice  (1).jpg,AI OCR,/batch/extract-template,5.59s,5.59s,N/A,0.00s,0.00s,0.00s,99.0%,N/A,126,1013,N/A
+2026-06-05T11:41:14.102839,20260604-2215.pdf,Enhanced Hybrid,/extract-text,28.30s,28.35s,N/A,0.00s,0.05s,0.00s,95.0%,N/A,587,3102,N/A
+2026-06-05T11:43:34.367080,20260604-2215.pdf,Enhanced Hybrid,/extract-text,23.57s,23.62s,N/A,0.00s,0.05s,0.00s,95.0%,N/A,620,3121,N/A
+2026-06-05T11:44:43.692841,20260604-2215.pdf,Enhanced Hybrid,/extract-text,19.88s,19.93s,N/A,0.00s,0.04s,0.00s,95.0%,N/A,518,2679,N/A
+2026-06-05T11:54:20.298790,New.png,AI OCR,/extract-text,43.49s,43.51s,N/A,0.00s,0.01s,0.00s,98.0%,N/A,539,5259,N/A
+2026-06-05T11:54:59.662251,New.png,AI OCR,/extract-text,21.46s,21.48s,N/A,0.00s,0.02s,0.00s,98.0%,N/A,610,3766,N/A
+2026-06-08T15:05:49.815148,a01-011u.png,AI OCR,/batch/extract-template,6.94s,6.94s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,809,N/A
+2026-06-08T15:05:52.947183,a01-113u.png,AI OCR,/batch/extract-template,3.12s,3.12s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,162,1007,N/A
+2026-06-08T15:05:56.061382,a01-122u.png,AI OCR,/batch/extract-template,3.10s,3.10s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,151,850,N/A
+2026-06-08T15:05:59.293261,a02-008.png,AI OCR,/batch/extract-template,3.22s,3.22s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,148,1042,N/A
+2026-06-08T15:06:02.474388,a02-012.png,AI OCR,/batch/extract-template,3.17s,3.17s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,147,890,N/A
+2026-06-08T15:06:05.286492,a02-020.png,AI OCR,/batch/extract-template,2.80s,2.80s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,115,681,N/A
+2026-06-08T15:06:08.519358,a02-053.png,AI OCR,/batch/extract-template,3.22s,3.22s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,852,N/A
+2026-06-08T15:10:13.966245,a01-011u.png,AI OCR,/batch/process-folder,4.44s,4.44s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,809,N/A
+2026-06-08T15:10:16.943391,a01-113u.png,AI OCR,/batch/process-folder,2.97s,2.97s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,162,1077,N/A
+2026-06-08T15:10:19.911242,a01-122u.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,152,962,N/A
+2026-06-08T15:10:22.974989,a02-008.png,AI OCR,/batch/process-folder,3.05s,3.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,148,958,N/A
+2026-06-08T15:10:26.155291,a02-012.png,AI OCR,/batch/process-folder,3.16s,3.16s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,149,893,N/A
+2026-06-08T15:10:28.989984,a02-020.png,AI OCR,/batch/process-folder,2.82s,2.82s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,115,765,N/A
+2026-06-08T15:10:31.984736,a02-053.png,AI OCR,/batch/process-folder,2.98s,2.98s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,852,N/A
+2026-06-08T15:10:34.955136,a02-120.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,146,977,N/A
+2026-06-08T15:10:37.434595,a02-120_compressed_1780911368.jpg,AI OCR,/batch/process-folder,2.47s,2.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,146,977,N/A
+2026-06-08T15:10:40.471960,a03-030.png,AI OCR,/batch/process-folder,3.03s,3.03s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,147,834,N/A
+2026-06-08T15:10:43.957467,a04-006.png,AI OCR,/batch/process-folder,3.47s,3.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,169,1137,N/A
+2026-06-08T15:10:46.936855,a04-047.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,150,1008,N/A
+2026-06-08T15:10:49.705212,a04-096.png,AI OCR,/batch/process-folder,2.76s,2.76s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,147,935,N/A
+2026-06-08T15:10:52.321096,a04-103.png,AI OCR,/batch/process-folder,2.61s,2.61s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,854,N/A
+2026-06-08T15:10:55.291863,a05-017.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,856,N/A
+2026-06-08T15:10:58.506578,a05-104.png,AI OCR,/batch/process-folder,3.20s,3.20s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,871,N/A
+2026-06-08T15:11:01.560980,a05-108.png,AI OCR,/batch/process-folder,3.04s,3.04s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,119,771,N/A
+2026-06-08T15:11:04.548781,a06-036.png,AI OCR,/batch/process-folder,2.97s,2.97s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,119,731,N/A
+2026-06-08T15:11:07.523731,b01-027.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,910,N/A
+2026-06-08T15:11:10.592448,b01-132.png,AI OCR,/batch/process-folder,3.06s,3.06s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,142,920,N/A
+2026-06-08T15:11:13.505454,b04-020.png,AI OCR,/batch/process-folder,2.90s,2.90s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,723,N/A
+2026-06-08T15:11:16.229625,b04-089.png,AI OCR,/batch/process-folder,2.71s,2.71s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,141,817,N/A
+2026-06-08T15:11:19.290042,b04-116.png,AI OCR,/batch/process-folder,3.05s,3.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,150,1022,N/A
+2026-06-08T15:11:21.857204,b04-195.png,AI OCR,/batch/process-folder,2.56s,2.56s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,117,766,N/A
+2026-06-08T15:11:24.823094,b05-045.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,135,872,N/A
+2026-06-08T15:11:27.907329,b05-088.png,AI OCR,/batch/process-folder,3.07s,3.07s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,152,890,N/A
+2026-06-08T15:11:31.172290,b06-056.png,AI OCR,/batch/process-folder,3.25s,3.25s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,154,1048,N/A
+2026-06-08T15:11:34.655638,b06-071.png,AI OCR,/batch/process-folder,3.47s,3.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,152,1035,N/A
+2026-06-08T15:11:37.726026,b06-079.png,AI OCR,/batch/process-folder,3.06s,3.06s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,157,933,N/A
+2026-06-08T15:11:41.106947,b06-082.png,AI OCR,/batch/process-folder,3.37s,3.37s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,159,1065,N/A
+2026-06-08T15:11:44.589389,b06-110.png,AI OCR,/batch/process-folder,3.47s,3.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,135,931,N/A
+2026-06-08T15:11:47.840206,c02-003.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,139,694,N/A
+2026-06-08T15:11:51.060505,c02-017.png,AI OCR,/batch/process-folder,3.21s,3.21s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,154,934,N/A
+2026-06-08T15:11:54.770894,c02-056.png,AI OCR,/batch/process-folder,3.70s,3.70s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,151,882,N/A
+2026-06-08T15:11:58.308082,c02-082.png,AI OCR,/batch/process-folder,3.53s,3.53s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,149,962,N/A
+2026-06-08T15:12:01.377266,c03-000f.png,AI OCR,/batch/process-folder,3.06s,3.06s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,122,711,N/A
+2026-06-08T15:12:04.754608,c03-003c.png,AI OCR,/batch/process-folder,3.36s,3.36s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,145,908,N/A
+2026-06-08T15:12:07.973912,c03-007.png,AI OCR,/batch/process-folder,3.21s,3.21s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,130,722,N/A
+2026-06-08T15:12:11.691105,c03-016d.png,AI OCR,/batch/process-folder,3.71s,3.71s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,165,928,N/A
+2026-06-08T15:12:15.103687,c03-021d.png,AI OCR,/batch/process-folder,3.40s,3.40s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,169,905,N/A
+2026-06-08T15:12:18.577575,c03-021f.png,AI OCR,/batch/process-folder,3.47s,3.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,162,867,N/A
+2026-06-08T15:12:21.659342,c03-084a.png,AI OCR,/batch/process-folder,3.07s,3.07s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,828,N/A
+2026-06-08T15:12:24.826968,c03-087c.png,AI OCR,/batch/process-folder,3.15s,3.15s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,128,862,N/A
+2026-06-08T15:12:28.409202,c03-094d.png,AI OCR,/batch/process-folder,3.57s,3.57s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,139,883,N/A
+2026-06-08T15:12:31.538063,c03-096b.png,AI OCR,/batch/process-folder,3.11s,3.11s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,826,N/A
+2026-06-08T15:12:34.475004,c03-096c.png,AI OCR,/batch/process-folder,2.93s,2.93s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,826,N/A
+2026-06-08T15:12:38.244976,c04-008.png,AI OCR,/batch/process-folder,3.75s,3.75s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,157,908,N/A
+2026-06-08T15:12:41.498158,c04-028.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,133,793,N/A
+2026-06-08T15:12:44.593350,c04-061.png,AI OCR,/batch/process-folder,3.08s,3.08s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,129,715,N/A
+2026-06-08T15:12:47.924327,c04-066.png,AI OCR,/batch/process-folder,3.32s,3.32s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,155,801,N/A
+2026-06-08T15:12:51.463215,c04-098.png,AI OCR,/batch/process-folder,3.52s,3.52s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,139,777,N/A
+2026-06-08T15:12:54.830692,c04-116.png,AI OCR,/batch/process-folder,3.35s,3.35s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,135,772,N/A
+2026-06-08T15:12:58.891315,c04-122.png,AI OCR,/batch/process-folder,4.05s,4.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,176,1030,N/A
+2026-06-08T15:13:01.257619,c04-170.png,AI OCR,/batch/process-folder,2.35s,2.35s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,71,454,N/A
+2026-06-08T15:13:04.368286,c06-011.png,AI OCR,/batch/process-folder,3.09s,3.09s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,135,737,N/A
+2026-06-08T15:13:07.737899,c06-100.png,AI OCR,/batch/process-folder,3.36s,3.36s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,137,901,N/A
+2026-06-08T15:13:10.923784,c06-111.png,AI OCR,/batch/process-folder,3.18s,3.18s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,129,859,N/A
+2026-06-08T15:13:14.597829,d04-066.png,AI OCR,/batch/process-folder,3.66s,3.66s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,181,946,N/A
+2026-06-08T15:13:17.898891,d04-086.png,AI OCR,/batch/process-folder,3.29s,3.29s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,136,736,N/A
+2026-06-08T15:13:21.367565,d04-117.png,AI OCR,/batch/process-folder,3.46s,3.46s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,138,884,N/A
+2026-06-08T15:13:24.955900,d05-021.png,AI OCR,/batch/process-folder,3.58s,3.58s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,161,955,N/A
+2026-06-08T15:13:27.754096,d06-025.png,AI OCR,/batch/process-folder,2.79s,2.79s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,116,576,N/A
+2026-06-08T15:13:30.653557,d06-030.png,AI OCR,/batch/process-folder,2.89s,2.89s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,118,773,N/A
+2026-06-08T15:13:33.487815,d06-082.png,AI OCR,/batch/process-folder,2.82s,2.82s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,117,629,N/A
+2026-06-08T15:13:36.839351,d06-091.png,AI OCR,/batch/process-folder,3.34s,3.34s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,169,895,N/A
+2026-06-08T15:13:40.043734,d06-096.png,AI OCR,/batch/process-folder,3.19s,3.19s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,158,934,N/A
+2026-06-08T15:13:42.854168,d06-100.png,AI OCR,/batch/process-folder,2.80s,2.80s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,639,N/A
+2026-06-08T15:13:46.111293,d06-111.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,151,939,N/A
+2026-06-08T15:13:49.127712,e01-059.png,AI OCR,/batch/process-folder,3.00s,3.00s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,119,692,N/A
+2026-06-08T15:13:52.803748,e01-102.png,AI OCR,/batch/process-folder,3.66s,3.66s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,922,N/A
+2026-06-08T15:13:56.575805,e02-074.png,AI OCR,/batch/process-folder,3.76s,3.76s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,155,1015,N/A
+2026-06-08T15:14:00.489627,e02-086.png,AI OCR,/batch/process-folder,3.90s,3.90s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,199,1044,N/A
+2026-06-08T15:14:03.851712,e04-015.png,AI OCR,/batch/process-folder,3.35s,3.35s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,725,N/A
+2026-06-08T15:14:06.901978,e04-068.png,AI OCR,/batch/process-folder,3.04s,3.04s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,145,728,N/A
+2026-06-08T15:14:09.545505,e04-083.png,AI OCR,/batch/process-folder,2.64s,2.64s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,126,645,N/A
+2026-06-08T15:14:11.788009,e04-132.png,AI OCR,/batch/process-folder,2.23s,2.23s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,77,445,N/A
+2026-06-08T15:14:14.420199,e06-000.png,AI OCR,/batch/process-folder,2.62s,2.62s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,115,737,N/A
+2026-06-08T15:14:17.881540,e06-037.png,AI OCR,/batch/process-folder,3.45s,3.45s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,150,1003,N/A
+2026-06-08T15:14:20.567013,e07-066.png,AI OCR,/batch/process-folder,2.67s,2.67s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,125,705,N/A
+2026-06-08T15:14:23.006354,e07-105.png,AI OCR,/batch/process-folder,2.43s,2.43s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,119,684,N/A
+2026-06-08T15:14:26.518159,f02-020.png,AI OCR,/batch/process-folder,3.50s,3.50s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,150,945,N/A
+2026-06-08T15:14:29.687541,f04-024.png,AI OCR,/batch/process-folder,3.16s,3.16s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,137,842,N/A
+2026-06-08T15:14:32.920338,f04-039.png,AI OCR,/batch/process-folder,3.22s,3.22s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,872,N/A
+2026-06-08T15:14:36.216848,f07-009.png,AI OCR,/batch/process-folder,3.29s,3.29s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,166,1100,N/A
+2026-06-08T15:14:39.790197,f07-019a.png,AI OCR,/batch/process-folder,3.56s,3.56s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,133,976,N/A
+2026-06-08T15:14:42.867505,f07-046b.png,AI OCR,/batch/process-folder,3.06s,3.06s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,151,841,N/A
+2026-06-08T15:14:46.567401,f07-076a.png,AI OCR,/batch/process-folder,3.69s,3.69s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,160,1024,N/A
+2026-06-08T15:14:49.823528,f07-092a.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,135,796,N/A
+2026-06-08T15:14:53.115000,f07-101a.png,AI OCR,/batch/process-folder,3.28s,3.28s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,102,638,N/A
+2026-06-08T15:14:55.483982,f07-101b.png,AI OCR,/batch/process-folder,2.36s,2.36s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,105,588,N/A
+2026-06-08T15:14:58.738086,g01-034.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,806,N/A
+2026-06-08T15:15:02.009627,g01-067.png,AI OCR,/batch/process-folder,3.26s,3.26s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,155,883,N/A
+2026-06-08T15:15:05.674470,g01-074.png,AI OCR,/batch/process-folder,3.65s,3.65s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,169,995,N/A
+2026-06-08T15:15:08.658428,g03-032.png,AI OCR,/batch/process-folder,2.97s,2.97s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,139,885,N/A
+2026-06-08T15:15:11.750408,g04-007.png,AI OCR,/batch/process-folder,3.08s,3.08s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,133,789,N/A
+2026-06-08T15:15:15.004367,g04-022.png,AI OCR,/batch/process-folder,3.24s,3.24s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,132,777,N/A
+2026-06-08T15:15:18.706430,g04-104.png,AI OCR,/batch/process-folder,3.69s,3.69s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,171,955,N/A
+2026-06-08T15:15:21.770177,g06-018f.png,AI OCR,/batch/process-folder,3.05s,3.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,781,N/A
+2026-06-08T15:15:24.186435,g06-026j.png,AI OCR,/batch/process-folder,2.41s,2.41s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,121,648,N/A
+2026-06-08T15:15:27.505047,g06-031c.png,AI OCR,/batch/process-folder,3.30s,3.30s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,911,N/A
+2026-06-08T15:15:31.002042,g06-031r.png,AI OCR,/batch/process-folder,3.48s,3.48s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,143,822,N/A
+2026-06-08T15:15:34.247711,g06-037e.png,AI OCR,/batch/process-folder,3.23s,3.23s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,176,1008,N/A
+2026-06-08T15:15:37.911394,g06-037m.png,AI OCR,/batch/process-folder,3.65s,3.65s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,177,1024,N/A
+2026-06-08T15:15:40.697017,g06-045i.png,AI OCR,/batch/process-folder,2.77s,2.77s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,129,827,N/A
+2026-06-08T15:15:43.791249,g06-045n.png,AI OCR,/batch/process-folder,3.08s,3.08s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,132,776,N/A
+2026-06-08T15:15:46.630825,g06-047f.png,AI OCR,/batch/process-folder,2.83s,2.83s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,123,717,N/A
+2026-06-08T15:15:49.526279,g06-047j.png,AI OCR,/batch/process-folder,2.88s,2.88s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,123,724,N/A
+2026-06-08T15:15:52.905293,g06-096.png,AI OCR,/batch/process-folder,3.37s,3.37s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,123,706,N/A
+2026-06-08T15:15:55.989506,g07-069a.png,AI OCR,/batch/process-folder,3.07s,3.07s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,133,730,N/A
+2026-06-08T15:15:59.778631,h01-000.png,AI OCR,/batch/process-folder,3.77s,3.77s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,163,942,N/A
+2026-06-08T15:16:03.163800,h02-035.png,AI OCR,/batch/process-folder,3.37s,3.37s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,161,1078,N/A
+2026-06-08T15:16:06.329160,h04-074.png,AI OCR,/batch/process-folder,3.15s,3.15s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,139,913,N/A
+2026-06-08T15:16:09.639941,h07-033.png,AI OCR,/batch/process-folder,3.30s,3.30s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,152,890,N/A
+2026-06-08T15:16:13.290968,h07-063a.png,AI OCR,/batch/process-folder,3.64s,3.64s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,170,1092,N/A
+2026-06-08T15:16:16.626177,j04-094.png,AI OCR,/batch/process-folder,3.32s,3.32s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,141,791,N/A
+2026-06-08T15:16:19.690541,k02-023.png,AI OCR,/batch/process-folder,3.05s,3.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,129,682,N/A
+2026-06-08T15:16:22.806738,k04-014.png,AI OCR,/batch/process-folder,3.10s,3.10s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,137,727,N/A
+2026-06-08T15:16:26.446610,k04-022.png,AI OCR,/batch/process-folder,3.63s,3.63s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,123,774,N/A
+2026-06-08T15:16:29.773173,k04-054.png,AI OCR,/batch/process-folder,3.32s,3.32s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,153,893,N/A
+2026-06-08T15:16:33.454275,k04-093.png,AI OCR,/batch/process-folder,3.67s,3.67s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,157,950,N/A
+2026-06-08T15:16:36.840128,k07-176.png,AI OCR,/batch/process-folder,3.38s,3.38s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,157,817,N/A
+2026-06-08T15:16:40.218436,l01-119.png,AI OCR,/batch/process-folder,3.37s,3.37s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,152,851,N/A
+2026-06-08T15:16:43.184537,l01-129.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,119,726,N/A
+2026-06-08T15:16:46.405370,l03-008.png,AI OCR,/batch/process-folder,3.21s,3.21s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,140,840,N/A
+2026-06-08T15:16:49.134043,l04-087.png,AI OCR,/batch/process-folder,2.72s,2.72s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,118,757,N/A
+2026-06-08T15:16:52.609923,l04-093.png,AI OCR,/batch/process-folder,3.47s,3.47s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,163,899,N/A
+2026-06-08T15:16:55.832678,l04-106.png,AI OCR,/batch/process-folder,3.21s,3.21s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,145,812,N/A
+2026-06-08T15:16:59.515723,l04-130.png,AI OCR,/batch/process-folder,3.67s,3.67s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,165,975,N/A
+2026-06-08T15:17:02.185647,l04-174.png,AI OCR,/batch/process-folder,2.66s,2.66s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,110,664,N/A
+2026-06-08T15:17:04.949760,l07-065.png,AI OCR,/batch/process-folder,2.75s,2.75s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,122,593,N/A
+2026-06-08T15:17:07.713587,l07-118.png,AI OCR,/batch/process-folder,2.75s,2.75s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,105,533,N/A
+2026-06-08T15:17:10.733056,l07-131.png,AI OCR,/batch/process-folder,3.01s,3.01s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,126,744,N/A
+2026-06-08T15:17:13.625340,m01-022.png,AI OCR,/batch/process-folder,2.88s,2.88s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,117,689,N/A
+2026-06-08T15:17:16.992127,m01-026.png,AI OCR,/batch/process-folder,3.36s,3.36s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,161,944,N/A
+2026-06-08T15:17:19.784880,m01-084.png,AI OCR,/batch/process-folder,2.79s,2.79s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,111,754,N/A
+2026-06-08T15:17:23.058926,m02-072.png,AI OCR,/batch/process-folder,3.26s,3.26s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,145,880,N/A
+2026-06-08T15:17:26.933160,m02-090.png,AI OCR,/batch/process-folder,3.86s,3.86s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,225,1258,N/A
+2026-06-08T15:17:29.368031,m03-095.png,AI OCR,/batch/process-folder,2.42s,2.42s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,112,650,N/A
+2026-06-08T15:17:32.205018,m04-019.png,AI OCR,/batch/process-folder,2.83s,2.83s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,120,652,N/A
+2026-06-08T15:17:35.003360,m04-131.png,AI OCR,/batch/process-folder,2.79s,2.79s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,112,776,N/A
+2026-06-08T15:17:38.067376,m06-083.png,AI OCR,/batch/process-folder,3.06s,3.06s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,144,741,N/A
+2026-06-08T15:17:41.037004,m06-091.png,AI OCR,/batch/process-folder,2.96s,2.96s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,822,N/A
+2026-06-08T15:17:43.599113,n02-037.png,AI OCR,/batch/process-folder,2.56s,2.56s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,117,652,N/A
+2026-06-08T15:17:46.639371,n02-040.png,AI OCR,/batch/process-folder,3.03s,3.03s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,131,711,N/A
+2026-06-08T15:17:49.584826,n02-062.png,AI OCR,/batch/process-folder,2.94s,2.94s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,122,736,N/A
+2026-06-08T15:17:52.353351,n02-098.png,AI OCR,/batch/process-folder,2.76s,2.76s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,120,717,N/A
+2026-06-08T15:17:55.354690,n03-091.png,AI OCR,/batch/process-folder,2.99s,2.99s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,157,799,N/A
+2026-06-08T15:17:58.355864,n03-097.png,AI OCR,/batch/process-folder,2.99s,2.99s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,137,715,N/A
+2026-06-08T15:18:01.202858,n04-100.png,AI OCR,/batch/process-folder,2.84s,2.84s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,120,725,N/A
+2026-06-08T15:18:03.956064,n04-190.png,AI OCR,/batch/process-folder,2.74s,2.74s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,117,620,N/A
+2026-06-08T15:18:06.718009,p03-142.png,AI OCR,/batch/process-folder,2.75s,2.75s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,127,811,N/A
+2026-06-08T15:18:09.393097,p03-163.png,AI OCR,/batch/process-folder,2.67s,2.67s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,122,645,N/A
+2026-06-08T15:18:12.320793,r02-010.png,AI OCR,/batch/process-folder,2.92s,2.92s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,124,877,N/A
+2026-06-08T15:18:16.237815,r02-089.png,AI OCR,/batch/process-folder,3.91s,3.91s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,205,1240,N/A
+2026-06-08T15:18:20.686520,r03-053.png,AI OCR,/batch/process-folder,4.44s,4.44s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,244,1452,N/A
+2026-06-08T15:18:23.721765,r06-057.png,AI OCR,/batch/process-folder,3.03s,3.03s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,140,776,N/A
+2026-06-08T15:24:20.694672,3519-1997___jonew__judis__25634.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,93.8%,N/A,2833,17118,N/A
+2026-06-08T15:24:22.053754,3520-2003___jonew__judis__34973.pdf,Enhanced Hybrid,/batch/process-folder,1.14s,1.14s,N/A,0.00s,0.00s,0.00s,93.7%,N/A,5628,32641,N/A
+2026-06-08T15:24:22.291378,3522-2009___supremecourt__2009__3522__3522_2009_13_1501_15302_Judgement_24-Jul-2019.pdf,Native,/batch/process-folder,0.07s,0.07s,N/A,0.00s,0.00s,0.00s,93.8%,N/A,2148,12816,N/A
+2026-06-08T15:24:22.401680,35457-2016___supremecourt__2016__35457__35457_2016_Judgement_17-May-2018.pdf,Native,/batch/process-folder,0.03s,0.03s,N/A,0.00s,0.00s,0.00s,98.2%,N/A,1769,10377,N/A
+2026-06-08T15:24:23.316939,35462-2017___supremecourt__2017__35462__35462_2017_7_1501_46556_Judgement_29-Aug-2023.pdf,Enhanced Hybrid,/batch/process-folder,0.84s,0.84s,N/A,0.00s,0.00s,0.00s,95.8%,N/A,1333,8652,N/A
+2026-06-08T15:24:24.211281,35470-2017___supremecourt__2017__35470__35470_2017_7_1501_46491_Judgement_28-Aug-2023.pdf,Enhanced Hybrid,/batch/process-folder,0.81s,0.81s,N/A,0.00s,0.00s,0.00s,94.0%,N/A,3455,22494,N/A
+2026-06-08T15:24:24.300970,35474-2007___supremecourt__2007__35474__35474_2007_Judgement_11-Sep-2018.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,95.7%,N/A,2536,16082,N/A
+2026-06-08T15:24:24.347953,35477-2012___supremecourt__2012__35477__35477_2012_Judgement_23-Jan-2018.pdf,Native,/batch/process-folder,0.01s,0.01s,N/A,0.00s,0.00s,0.00s,98.8%,N/A,2575,14789,N/A
+2026-06-08T15:24:24.430111,36-1951___jonew__judis__1095.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,91.9%,N/A,4926,27924,N/A
+2026-06-08T15:24:36.387683,36025-2008___jonew__judis__35088.pdf,Enhanced Hybrid,/batch/process-folder,11.88s,11.88s,N/A,0.00s,0.00s,0.00s,95.6%,N/A,2572,14893,N/A
+2026-06-08T15:24:36.781771,36028-2018___supremecourt__2018__36028__36028_2018_32_1502_22617_Judgement_15-Jun-2020.pdf,Native,/batch/process-folder,0.24s,0.24s,N/A,0.00s,0.00s,0.00s,98.8%,N/A,17457,101530,N/A
+2026-06-08T15:24:37.334208,36028-2018___supremecourt_vernacular__2018__36028__36028_2018_32_1502_22617_Judgement_15-Jun-2020_TAM.pdf,Native,/batch/process-folder,0.34s,0.34s,N/A,0.00s,0.00s,0.00s,96.0%,N/A,20445,97284,N/A
+2026-06-08T15:24:38.127304,36029-2017___supremecourt_vernacular__2017__36029__36029_2017_14_1501_19455_Judgement_13-Jan-2020_BEN.pdf,Native,/batch/process-folder,0.39s,0.39s,N/A,0.00s,0.00s,0.00s,80.0%,N/A,13114,41198,N/A
+2026-06-08T15:24:38.463535,36034-2016___supremecourt__2016__36034__36034_2016_2_25_37880_Judgement_02-Sep-2022.pdf,Native,/batch/process-folder,0.14s,0.14s,N/A,0.00s,0.00s,0.00s,91.6%,N/A,4394,26056,N/A
+2026-06-08T15:25:06.688302,36043-2007___jonew__judis__35887.pdf,Enhanced Hybrid,/batch/process-folder,27.96s,27.96s,N/A,0.00s,0.00s,0.00s,91.6%,N/A,7552,43864,N/A
+2026-06-08T15:25:06.775588,3630-2005___supremecourt__2005__3630__3630_2005_Judgement_24-Oct-2017.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,97.6%,N/A,1444,8445,N/A
+2026-06-08T15:25:07.102783,3630-2007___jonew__judis__39390.pdf,Native,/batch/process-folder,0.07s,0.07s,N/A,0.00s,0.00s,0.00s,98.1%,N/A,3428,19605,N/A
+2026-06-08T15:25:07.349446,36891-2014___jonew__judis__42410.pdf,Native,/batch/process-folder,0.03s,0.03s,N/A,0.00s,0.00s,0.00s,97.6%,N/A,1861,10566,N/A
+2026-06-08T15:25:07.601579,36891-2015___jonew__judis__44592.pdf,Native,/batch/process-folder,0.05s,0.05s,N/A,0.00s,0.00s,0.00s,93.7%,N/A,2932,17385,N/A
+2026-06-08T15:25:54.306274,36892-2009___jonew__judis__36819.pdf,Enhanced Hybrid,/batch/process-folder,46.49s,46.49s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,15188,89579,N/A
+2026-06-08T15:25:54.402707,37359-2018___supremecourt_vernacular__2018__37359__37359_2018_14_1505_21559_Judgement_19-Mar-2020_HIN.pdf,Native,/batch/process-folder,0.04s,0.04s,N/A,0.00s,0.00s,0.00s,80.0%,N/A,7606,22225,N/A
+2026-06-08T15:25:55.689111,37367-2019___supremecourt__2019__37367__37367_2019_6_1501_56233_Judgement_03-Oct-2024.pdf,Enhanced Hybrid,/batch/process-folder,1.19s,1.19s,N/A,0.00s,0.00s,0.00s,95.0%,N/A,23101,138385,N/A
+2026-06-08T15:25:55.771090,38-2007___jonew__judis__31064.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,97.8%,N/A,2199,13625,N/A
+2026-06-08T15:25:56.085463,38-2011___jonew__judis__41915.pdf,Native,/batch/process-folder,0.05s,0.05s,N/A,0.00s,0.00s,0.00s,98.2%,N/A,5994,33682,N/A
+2026-06-08T15:25:56.273983,38-2011___supremecourt_vernacular__2011__38__38_2011_4_2056-2056_2014_Judgement_16-Sep-2014_GAR.pdf,Native,/batch/process-folder,0.11s,0.11s,N/A,0.00s,0.00s,0.00s,97.9%,N/A,6136,37131,N/A
+2026-06-08T15:25:56.397293,38-2011___supremecourt_vernacular__2011__38__38_2011_4_2056-2056_2014_Judgement_16-Sep-2014_KHA.pdf,Native,/batch/process-folder,0.05s,0.05s,N/A,0.00s,0.00s,0.00s,97.7%,N/A,6620,31735,N/A
+2026-06-08T15:25:56.496421,38-2019___supremecourt__2019__38__38_2019_7_1501_35277_Judgement_26-Apr-2022.pdf,Native,/batch/process-folder,0.04s,0.04s,N/A,0.00s,0.00s,0.00s,97.4%,N/A,3571,21529,N/A
+2026-06-08T15:26:00.137907,380-2008___jonew__judis__36058.pdf,Enhanced Hybrid,/batch/process-folder,3.59s,3.59s,N/A,0.00s,0.00s,0.00s,94.0%,N/A,782,4606,N/A
+2026-06-08T15:26:00.287455,3800-2022___supremecourt__2022__3800__3800_2022_1_1501_35551_Judgement_05-May-2022.pdf,Native,/batch/process-folder,0.07s,0.07s,N/A,0.00s,0.00s,0.00s,98.6%,N/A,6063,35579,N/A
+2026-06-08T15:26:00.347637,3818-2003___jonew__judis__29346.pdf,Hybrid,/batch/process-folder,0.01s,0.01s,N/A,0.00s,0.00s,0.00s,96.1%,N/A,1808,10651,N/A
+2026-06-08T15:26:00.426634,382-1967___jonew__judis__7113.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,96.1%,N/A,3258,17975,N/A
+2026-06-08T15:26:00.477998,3820-2006___jonew__judis__29212.pdf,Hybrid,/batch/process-folder,0.01s,0.01s,N/A,0.00s,0.00s,0.00s,98.4%,N/A,1300,7631,N/A
+2026-06-08T15:26:00.577862,3823-2008___supremecourt__2008__3823__3823_2008_6_1501_15051_Judgement_17-Jul-2019.pdf,Native,/batch/process-folder,0.03s,0.03s,N/A,0.00s,0.00s,0.00s,98.7%,N/A,1916,11731,N/A
+2026-06-08T15:26:00.927676,3823-2011___jonew__judis__40520.pdf,Native,/batch/process-folder,0.09s,0.09s,N/A,0.00s,0.00s,0.00s,98.8%,N/A,6825,38672,N/A
+2026-06-08T15:26:01.266018,38292-2017___supremecourt__2017__38292__38292_2017_15_1502_40642_Judgement_16-Dec-2022.pdf,Native,/batch/process-folder,0.21s,0.21s,N/A,0.00s,0.00s,0.00s,92.6%,N/A,22216,134538,N/A
+2026-06-08T15:26:01.451181,38293-2015___supremecourt__2015__38293__38293_2015_Order_18-Aug-2017.pdf,Native,/batch/process-folder,0.11s,0.11s,N/A,0.00s,0.00s,0.00s,91.2%,N/A,12156,71082,N/A
+2026-06-08T15:26:01.608992,38297-2017___supremecourt__2017__38297__38297_2017_9_11_34769_Judgement_06-Apr-2022.pdf,Native,/batch/process-folder,0.09s,0.09s,N/A,0.00s,0.00s,0.00s,98.4%,N/A,8437,50395,N/A
+2026-06-08T15:26:01.833175,38298-2017___supremecourt_vernacular__2017__38298__38298_2017_6_42_11737_Judgement_25-Jan-2019_HIN.pdf,Hybrid,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,79.9%,N/A,776,2704,N/A
+2026-06-08T15:26:14.933387,3911-2005___jonew__judis__38995.pdf,Enhanced Hybrid,/batch/process-folder,12.99s,12.99s,N/A,0.00s,0.00s,0.00s,95.8%,N/A,5910,32903,N/A
+2026-06-08T15:26:15.022993,3912-2000___jonew__judis__20728.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,95.6%,N/A,3815,21744,N/A
+2026-06-08T15:26:15.087701,9502-2005___jonew__judis__42722.pdf,Native,/batch/process-folder,0.02s,0.02s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,1585,9445,N/A
+2026-06-08T15:26:15.327950,9502-2006___jonew__judis__42924.pdf,Native,/batch/process-folder,0.05s,0.05s,N/A,0.00s,0.00s,0.00s,98.0%,N/A,3310,19637,N/A

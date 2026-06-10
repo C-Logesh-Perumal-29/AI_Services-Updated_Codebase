@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LP-AI-SERVICES — Benchmark &amp; Configuration Reference</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e7ecf3;
+      --muted: #9aa8bc;
+      --accent: #3b82f6;
+      --accent2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+      --code-bg: #0d1117;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    h1 { font-size: 1.85rem; margin: 0 0 0.5rem; font-weight: 700; }
+    h2 {
+      font-size: 1.3rem;
+      margin: 2.5rem 0 1rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+      color: #fff;
+    }
+    h3 { font-size: 1.05rem; margin: 1.5rem 0 0.75rem; color: #cbd5e1; }
+    p, li { color: var(--muted); }
+    p strong, li strong { color: var(--text); }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.model { border-color: var(--accent2); color: #86efac; }
+    .badge.perf { border-color: var(--warn); color: #fcd34d; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin: 1rem 0;
+    }
+    .card.warn { border-left: 4px solid var(--warn); }
+    .card.ok { border-left: 4px solid var(--accent2); }
+    .card.info { border-left: 4px solid var(--accent); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin: 1rem 0;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+    }
+    th { background: var(--surface2); color: #fff; }
+    td code { font-size: 0.85em; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #c9d1d9;
+    }
+    code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      background: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+    ul { padding-left: 1.25rem; }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .toc a { color: var(--accent); }
+    .toc li { margin: 0.35rem 0; }
+    .stat-grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      margin: 1rem 0;
+    }
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat .val { font-size: 1.6rem; font-weight: 700; color: #fff; }
+    .stat .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+    .flow {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      white-space: pre;
+      overflow-x: auto;
+      color: #94a3b8;
+    }
+    .flow b { color: #fff; }
+    .flow em { color: var(--accent2); font-style: normal; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>LP-AI-SERVICES — Benchmark &amp; Configuration Reference</h1>
+    <p class="subtitle">
+      Technical reference for benchmarking, reproducibility, and team handoff.<br />
+      Source: <code>config/settings.py</code>, <code>services/ai/ai_service.py</code>, <code>requirements.txt</code>, <code>extraction_history.csv</code><br />
+      Document date: May 2026
+    </p>
+
+    <div class="badge-row">
+      <span class="badge model">Model: mistralai/Ministral-3-14B-Instruct-2512</span>
+      <span class="badge">Python 3.13.2</span>
+      <span class="badge">FastAPI 2.0.0</span>
+      <span class="badge perf">226 logged extractions</span>
+      <span class="badge perf">Avg accuracy 97.3%</span>
+    </div>
+
+    <div class="card info toc">
+      <strong style="color:#fff">Contents</strong>
+      <ul>
+        <li><a href="#summary">1. Executive summary</a></li>
+        <li><a href="#runtime">2. Runtime stack</a></li>
+        <li><a href="#model">3. AI model configuration</a></li>
+        <li><a href="#llm-params">4. LLM inference parameters</a></li>
+        <li><a href="#tokens">5. Token budget &amp; chunking</a></li>
+        <li><a href="#pipeline">6. Extraction pipeline</a></li>
+        <li><a href="#image-pdf">7. Image &amp; PDF processing</a></li>
+        <li><a href="#concurrency">8. Concurrency &amp; architecture</a></li>
+        <li><a href="#external">9. External services</a></li>
+        <li><a href="#libraries">10. Python libraries</a></li>
+        <li><a href="#observed">11. Observed benchmark metrics</a></li>
+        <li><a href="#env">12. Environment variables</a></li>
+        <li><a href="#repro">13. Reproducibility notes</a></li>
+      </ul>
+    </div>
+
+    <!-- 1. SUMMARY -->
+    <h2 id="summary">1. Executive summary</h2>
+    <div class="card ok">
+      <p><strong>LP-AI-SERVICES</strong> is a FastAPI-based document extraction service that combines native PDF/DOCX parsing with vision-model OCR and LLM-based structured mapping. It calls an <strong>OpenAI-compatible API</strong> hosting <strong>Ministral-3-14B-Instruct</strong> for OCR, classification, key mapping, and summarization.</p>
+      <p>Benchmarking should report: model name, <code>BASE_URL</code>, token limits, temperature, per-operation <code>max_tokens</code>/timeouts, file size limits, extraction method used, and end-to-end wall time per request.</p>
+    </div>
+
+    <!-- 2. RUNTIME -->
+    <h2 id="runtime">2. Runtime stack</h2>
+    <table>
+      <thead><tr><th>Component</th><th>Version / Value</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Language</td><td>Python 3.13.2</td><td>From project venv</td></tr>
+        <tr><td>Web framework</td><td>FastAPI 0.119.0</td><td>App version 2.0.0 in <code>api/main.py</code></td></tr>
+        <tr><td>ASGI server</td><td>Uvicorn 0.37.0</td><td>Single worker (default <code>python main.py</code>)</td></tr>
+        <tr><td>Validation</td><td>Pydantic 2.12.0</td><td>Request/response schemas</td></tr>
+        <tr><td>HTTP client (AI)</td><td>OpenAI SDK 2.14.0</td><td>OpenAI-compatible chat completions</td></tr>
+        <tr><td>Token counting</td><td>tiktoken 0.12.0</td><td>Encoding: <code>cl100k_base</code></td></tr>
+        <tr><td>Auth</td><td>PyJWT 2.12.1</td><td>Bearer JWT validation</td></tr>
+        <tr><td>OS (dev)</td><td>Windows 10/11</td><td><code>pywin32</code> for DOCX→PDF on Windows</td></tr>
+        <tr><td>Default bind</td><td><code>0.0.0.0:8000</code></td><td><code>FASTAPI_HOST</code> / <code>FASTAPI_PORT</code></td></tr>
+        <tr><td>Environment</td><td><code>development</code></td><td>Swagger at <code>/docs</code> when not production</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 3. MODEL -->
+    <h2 id="model">3. AI model configuration</h2>
+    <div class="card info">
+      <p>All AI calls use the OpenAI-compatible client configured in <code>config/settings.py</code> → <code>get_openai_client()</code>.</p>
+    </div>
+    <table>
+      <thead><tr><th>Setting</th><th>Current value (.env)</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>MODEL</code></td><td><code>mistralai/Ministral-3-14B-Instruct-2512</code></td><td>LLM used for OCR (vision), classification, mapping, summary</td></tr>
+        <tr><td><code>BASE_URL</code></td><td><code>http://61.246.9.81:10001/v1</code></td><td>OpenAI-compatible API endpoint (includes <code>/v1</code>)</td></tr>
+        <tr><td><code>API_KEY</code></td><td><em>(set in .env — not published)</em></td><td>Sent as API key header to model server</td></tr>
+        <tr><td>Client connect timeout</td><td>10 seconds</td><td>OpenAI client default</td></tr>
+        <tr><td>Client read timeout</td><td>120 seconds</td><td>Overridden per-call where noted below</td></tr>
+        <tr><td>SDK max retries</td><td>0</td><td>Retries handled in <code>ai_service.py</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Alternative models (commented in .env — switch by uncommenting)</h3>
+    <table>
+      <thead><tr><th>Environment</th><th>MODEL</th><th>BASE_URL pattern</th></tr></thead>
+      <tbody>
+        <tr><td>Local Ollama</td><td><code>ministral-3:14b-cloud</code></td><td><code>http://localhost:11434/v1</code></td></tr>
+        <tr><td>Internal GPU server</td><td><code>/models/ministral</code></td><td><code>http://14.192.17.74:8011/v1</code></td></tr>
+        <tr><td>Internal Qwen</td><td><code>/models/qwen</code></td><td><code>http://14.192.17.74:8004/v1</code></td></tr>
+        <tr><td>Production (commented)</td><td><code>mistralai/Ministral-3-14B-Instruct-2512</code></td><td><code>http://103.176.239.174:41759/v1</code></td></tr>
+      </tbody>
+    </table>
+
+    <!-- 4. LLM PARAMS -->
+    <h2 id="llm-params">4. LLM inference parameters</h2>
+    <p>Global: <strong>temperature = 0.1</strong> on all chat completion calls (low variance for reproducible extraction).</p>
+    <table>
+      <thead>
+        <tr><th>Operation</th><th>max_tokens</th><th>Timeout (s)</th><th>Retries</th><th>Module</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Image OCR (vision)</td><td>4000</td><td>180</td><td>2 (with image re-compression)</td><td><code>extract_with_ai()</code></td></tr>
+        <tr><td>Document type detection</td><td>500</td><td>60</td><td>Service-level</td><td><code>detect_document_type()</code></td></tr>
+        <tr><td>Structured extraction (per chunk)</td><td>3200</td><td>300</td><td>1 retry on <code>finish_reason=length</code></td><td><code>extract_structured_data()</code></td></tr>
+        <tr><td>Structured fallback (key batches of 6)</td><td>1400</td><td>180</td><td>1 retry on truncation</td><td><code>_extract_structured_data_by_key_batches()</code></td></tr>
+        <tr><td>Dynamic key-value extraction (per chunk)</td><td>4200</td><td>180</td><td>1 retry on truncation</td><td><code>extract_dynamic_key_value_pairs()</code></td></tr>
+        <tr><td>Summarization (per chunk)</td><td>2000</td><td>180</td><td>Per-chunk continue on error</td><td><code>_summarize_chunk()</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="card warn">
+      <p><strong>Truncation handling:</strong> When the model returns <code>finish_reason=length</code>, the service retries once with a smaller text chunk (60% of previous size, minimum 500 tokens). Structured extraction also falls back to batched key groups (6 keys per call) when full JSON parsing fails.</p>
+    </div>
+
+    <!-- 5. TOKENS -->
+    <h2 id="tokens">5. Token budget &amp; chunking</h2>
+    <table>
+      <thead><tr><th>Config variable</th><th>Value</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>MODEL_MAX_TOKENS</code></td><td>20000</td><td>Assumed model context window for chunk math</td></tr>
+        <tr><td><code>DYNAMIC_EXTRACTED_TEXT_LIMIT</code></td><td>18000</td><td>Max input text tokens per chunk</td></tr>
+        <tr><td><code>PROMPT_RESERVE_TOKENS</code></td><td>2000</td><td>Reserved for prompt overhead</td></tr>
+        <tr><td>Token encoding</td><td><code>cl100k_base</code></td><td>GPT-4–compatible counting via tiktoken</td></tr>
+      </tbody>
+    </table>
+    <p>Chunk limit formula (<code>_compute_chunk_token_limit</code>):</p>
+    <pre>available = MODEL_MAX_TOKENS - PROMPT_RESERVE_TOKENS - output_tokens - prompt_tokens - safety_margin
+chunk_limit = min(DYNAMIC_EXTRACTED_TEXT_LIMIT, available)</pre>
+    <p>Alternate profile (commented in .env): <code>MODEL_MAX_TOKENS=8192</code>, <code>DYNAMIC_EXTRACTED_TEXT_LIMIT=6192</code>.</p>
+
+    <!-- 6. PIPELINE -->
+    <h2 id="pipeline">6. Extraction pipeline</h2>
+    <div class="flow"><b>Single file upload</b>
+  │
+  ├─ PDF  → Native (pypdfium2) → if low text → AI OCR per page (Hybrid)
+  ├─ DOCX → Native (docx2txt/python-docx) → embedded images → AI OCR
+  └─ Image → AI OCR (vision model)
+  │
+  ├─ /extract-text     → text + accuracy only
+  ├─ /extract-summary  → text + AI summary
+  └─ /extract-template → classify doc type → load template keys → structured/dynamic mapping → validate required keys
+
+<b>Batch (JOBID folder)</b>
+  │
+  ├─ Read Input.json + files under uploads/&lt;domain&gt;/&lt;jobid&gt;/
+  ├─ Per-file OCR → save TextData/*.txt
+  ├─ Classify → map keys → write inputJsonFiles/&lt;domain&gt;/&lt;jobid&gt;.json
+  └─ <em>extract-template only:</em> POST progress to AIP Status API (if enabled)</div>
+
+    <h3>Extraction methods (logged in metrics)</h3>
+    <table>
+      <thead><tr><th>Method</th><th>When used</th></tr></thead>
+      <tbody>
+        <tr><td><code>Native</code></td><td>PDF/DOCX with selectable text; no OCR needed</td></tr>
+        <tr><td><code>AI OCR</code></td><td>Scanned PDF pages, images, embedded images</td></tr>
+        <tr><td><code>Hybrid</code></td><td>Mix of native text + OCR on selected pages</td></tr>
+        <tr><td><code>Enhanced Hybrid</code></td><td>PDF with embedded image OCR on text-rich pages</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 7. IMAGE PDF -->
+    <h2 id="image-pdf">7. Image &amp; PDF processing settings</h2>
+    <table>
+      <thead><tr><th>Setting</th><th>Value</th><th>Location</th></tr></thead>
+      <tbody>
+        <tr><td>Max upload size</td><td>100 MB</td><td><code>MAX_FILE_SIZE_MB</code></td></tr>
+        <tr><td>PDF rasterization DPI</td><td>150</td><td><code>pdf2image.convert_from_path(dpi=150)</code></td></tr>
+        <tr><td>PDF native engine</td><td>pypdfium2 5.8.0</td><td><code>services/extraction/pdf_extractor.py</code></td></tr>
+        <tr><td>Image format for OCR</td><td>JPEG (compressed)</td><td><code>utils/image_utils.py</code></td></tr>
+        <tr><td>Standard compression</td><td>max dim 3000px, quality 85→20</td><td><code>compress_image()</code></td></tr>
+        <tr><td>Aggressive compression (retry)</td><td>max dim 1500/1200/1000px, quality 50/40/30</td><td><code>compress_image_aggressive()</code></td></tr>
+        <tr><td>Embedded images per PDF page</td><td>1 (configurable, max 100)</td><td><code>EMBEDDED_IMAGE_COUNT</code></td></tr>
+        <tr><td>Store embedded images to disk</td><td>false</td><td><code>EMBEDDED_IMAGE_STORE</code></td></tr>
+        <tr><td>Supported extensions</td><td>pdf, docx, jpg, jpeg, png, bmp, gif, webp, tif, tiff</td><td>All extract endpoints</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 8. CONCURRENCY -->
+    <h2 id="concurrency">8. Concurrency &amp; architecture</h2>
+    <table>
+      <thead><tr><th>Component</th><th>Setting</th><th>Impact on benchmarks</th></tr></thead>
+      <tbody>
+        <tr><td>Batch thread pool</td><td><code>ThreadPoolExecutor(max_workers=10)</code></td><td>Blocking OCR/AI runs off async event loop</td></tr>
+        <tr><td>JOBID lock</td><td>Per-jobid <code>asyncio.Lock</code></td><td>Same jobid serialized; different jobids can overlap</td></tr>
+        <tr><td>Status reporting</td><td>Synchronous HTTP POST</td><td>~12–14 blocking POSTs per batch extract-template job when enabled</td></tr>
+        <tr><td>Status API timeout</td><td>10 seconds</td><td>Per status event; failures logged, job continues</td></tr>
+        <tr><td>Template cache TTL</td><td>3600 seconds (1 hour)</td><td>Reduces metadata API calls after first load</td></tr>
+        <tr><td>Uvicorn workers</td><td>1 (default)</td><td>No multi-process scaling unless configured</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 9. EXTERNAL -->
+    <h2 id="external">9. External services</h2>
+    <table>
+      <thead><tr><th>Service</th><th>URL (current .env)</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>AI / LLM API</td><td><code>http://61.246.9.81:10001/v1</code></td><td>OCR, classification, mapping, summary</td></tr>
+        <tr><td>Document metadata</td><td><code>http://3.151.229.56:8096</code></td><td>Templates, doc types, index keys</td></tr>
+        <tr><td>AIP Status API</td><td><code>http://localhost:3000</code> (reporting off)</td><td>Batch progress POST <code>/api/status</code></td></tr>
+        <tr><td>FileConvert API</td><td>Called during batch output step</td><td>Post-process output format (pdf/tiff/jpeg)</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 10. LIBRARIES -->
+    <h2 id="libraries">10. Python libraries (requirements.txt)</h2>
+    <table>
+      <thead><tr><th>Package</th><th>Version</th><th>Role in this codebase</th></tr></thead>
+      <tbody>
+        <tr><td>fastapi</td><td>0.119.0</td><td>REST API framework</td></tr>
+        <tr><td>uvicorn</td><td>0.37.0</td><td>ASGI server</td></tr>
+        <tr><td>pydantic</td><td>2.12.0</td><td>Request/response models</td></tr>
+        <tr><td>openai</td><td>2.14.0</td><td>OpenAI-compatible LLM client</td></tr>
+        <tr><td>tiktoken</td><td>0.12.0</td><td>Token counting (cl100k_base)</td></tr>
+        <tr><td>requests</td><td>2.32.5</td><td>Status API &amp; external HTTP</td></tr>
+        <tr><td>PyJWT</td><td>2.12.1</td><td>JWT auth validation</td></tr>
+        <tr><td>python-dotenv</td><td>1.1.1</td><td>.env configuration loading</td></tr>
+        <tr><td>python-multipart</td><td>0.0.20</td><td>File upload parsing</td></tr>
+        <tr><td>pypdfium2</td><td>5.8.0</td><td>Native PDF text extraction</td></tr>
+        <tr><td>pdf2image</td><td>1.17.0</td><td>PDF page → image rasterization</td></tr>
+        <tr><td>Pillow</td><td>11.3.0</td><td>Image load, resize, JPEG compression</td></tr>
+        <tr><td>python-docx</td><td>1.2.0</td><td>DOCX parsing</td></tr>
+        <tr><td>docx2txt</td><td>0.9</td><td>DOCX text extraction</td></tr>
+        <tr><td>docx2pdf</td><td>0.1.8</td><td>DOCX conversion (Windows)</td></tr>
+        <tr><td>pywin32</td><td>311</td><td>Windows COM for docx2pdf</td></tr>
+        <tr><td>ollama</td><td>0.6.0</td><td>Optional local model integration</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 11. OBSERVED -->
+    <h2 id="observed">11. Observed benchmark metrics</h2>
+    <div class="card ok">
+      <p>Aggregated from <code>extraction_history.csv</code> (226 records as of document generation). These reflect <strong>this deployment's logged runs</strong>, not a formal benchmark suite.</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="val">226</div><div class="lbl">Total extractions logged</div></div>
+      <div class="stat"><div class="val">97.3%</div><div class="lbl">Average OCR accuracy</div></div>
+      <div class="stat"><div class="val">4.11s</div><div class="lbl">Average total time</div></div>
+      <div class="stat"><div class="val">0</div><div class="lbl">Logged error rows</div></div>
+    </div>
+
+    <h3>By extraction method</h3>
+    <table>
+      <thead><tr><th>Method</th><th>Count</th><th>Share</th></tr></thead>
+      <tbody>
+        <tr><td>AI OCR</td><td>181</td><td>80.1%</td></tr>
+        <tr><td>Native</td><td>30</td><td>13.3%</td></tr>
+        <tr><td>Enhanced Hybrid</td><td>12</td><td>5.3%</td></tr>
+        <tr><td>Hybrid</td><td>3</td><td>1.3%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>By endpoint</h3>
+    <table>
+      <thead><tr><th>Endpoint</th><th>Count</th></tr></thead>
+      <tbody>
+        <tr><td><code>/batch/process-folder</code></td><td>198</td></tr>
+        <tr><td><code>/batch/extract-template</code></td><td>23</td></tr>
+        <tr><td><code>/extract-text</code></td><td>5</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Timing &amp; accuracy range</h3>
+    <table>
+      <thead><tr><th>Metric</th><th>Min</th><th>Avg</th><th>Max</th></tr></thead>
+      <tbody>
+        <tr><td>Total time (seconds)</td><td>0.01</td><td>4.11</td><td>46.49</td></tr>
+        <tr><td>Extraction accuracy (%)</td><td>79.9</td><td>97.3</td><td>99.0</td></tr>
+      </tbody>
+    </table>
+
+    <div class="card warn">
+      <p><strong>Important:</strong> Logged times cover OCR/extraction wall time primarily. Full batch extract-template jobs also include classification, mapping, validation, FileConvert, and optional status POSTs — those are not always fully broken out in CSV columns (<code>mapping_time_taken</code>, <code>document_type_detection_time_taken</code> often show 0.00s in older rows).</p>
+      <p>For formal benchmarking, measure end-to-end per endpoint with fixed test documents and report: file type, page count, method, model, token config, and cold vs warm template cache.</p>
+    </div>
+
+    <!-- 12. ENV -->
+    <h2 id="env">12. Environment variables (benchmark-relevant)</h2>
+    <table>
+      <thead><tr><th>Variable</th><th>Current value</th><th>Benchmark impact</th></tr></thead>
+      <tbody>
+        <tr><td><code>MODEL</code></td><td><code>mistralai/Ministral-3-14B-Instruct-2512</code></td><td>Primary reproducibility factor</td></tr>
+        <tr><td><code>BASE_URL</code></td><td><code>http://61.246.9.81:10001/v1</code></td><td>Model server host/latency</td></tr>
+        <tr><td><code>MODEL_MAX_TOKENS</code></td><td>20000</td><td>Chunking behavior</td></tr>
+        <tr><td><code>DYNAMIC_EXTRACTED_TEXT_LIMIT</code></td><td>18000</td><td>Max text per LLM call</td></tr>
+        <tr><td><code>PROMPT_RESERVE_TOKENS</code></td><td>2000</td><td>Prompt headroom</td></tr>
+        <tr><td><code>MAX_FILE_SIZE_MB</code></td><td>100</td><td>Upload ceiling</td></tr>
+        <tr><td><code>EMBEDDED_IMAGE_COUNT</code></td><td>1</td><td>Extra OCR calls per PDF/DOCX page</td></tr>
+        <tr><td><code>EMBEDDED_IMAGE_STORE</code></td><td>false</td><td>Disk I/O for embedded images</td></tr>
+        <tr><td><code>EMPTY_FIELD_HANDLING</code></td><td>true</td><td>Response size (omit empty keys)</td></tr>
+        <tr><td><code>DOC_METADATA_SERVICE_BASE_URL</code></td><td><code>http://3.151.229.56:8096</code></td><td>Template load latency</td></tr>
+        <tr><td><code>TEMPLATE_CACHE_TTL</code></td><td>3600</td><td>Cache hit rate over time</td></tr>
+        <tr><td><code>STATUS_REPORTING_ENABLED</code></td><td>false</td><td>Adds sync HTTP overhead when true</td></tr>
+        <tr><td><code>AIP_STATUS_URL</code></td><td><code>http://localhost:3000</code></td><td>Status service target</td></tr>
+        <tr><td><code>LOG_LEVEL</code></td><td>INFO</td><td>Logging verbosity</td></tr>
+        <tr><td><code>ENVIRONMENT</code></td><td>development</td><td>Docs exposure, CORS warnings</td></tr>
+      </tbody>
+    </table>
+    <p>Secrets (<code>API_KEY</code>, <code>AUTH_TOKEN_SECRET_KEY</code>) must be set in <code>.env</code> but are not included in this document.</p>
+
+    <!-- 13. REPRO -->
+    <h2 id="repro">13. Reproducibility notes for benchmark runs</h2>
+    <div class="card info">
+      <p><strong>Recommended benchmark report fields:</strong></p>
+      <ol>
+        <li>Git commit / release tag</li>
+        <li>Full <code>.env</code> snapshot (redact secrets)</li>
+        <li>Model name + <code>BASE_URL</code> + GPU/hardware of model server</li>
+        <li>Python version + <code>pip freeze</code> output</li>
+        <li>Test document set (file names, types, page counts)</li>
+        <li>Endpoint tested (<code>/extract-text</code>, <code>/extract-template</code>, batch, etc.)</li>
+        <li>Cold vs warm run (template cache, first OCR call)</li>
+        <li>End-to-end latency (p50, p95) and accuracy per document</li>
+        <li>Extraction method distribution (Native vs AI OCR vs Hybrid)</li>
+        <li><code>STATUS_REPORTING_ENABLED</code> on/off (affects batch template timing)</li>
+      </ol>
+    </div>
+
+    <h3>Quick health check before benchmarking</h3>
+    <pre>GET http://localhost:8000/health
+
+Expected:
+{
+  "status": "healthy",
+  "model": "mistralai/Ministral-3-14B-Instruct-2512",
+  "endpoint": "http://61.246.9.81:10001/v1",
+  "timestamp": "..."
+}</pre>
+
+    <h3>Metrics endpoint (aggregate history)</h3>
+    <pre>GET http://localhost:8000/metrics</pre>
+
+  <div class="card ok" style="margin-top:2rem">
+      <p><strong>Related documents</strong></p>
+      <ul>
+        <li><a href="API_Docs.html">API_Docs.html</a> — full REST API reference</li>
+        <li><code>docs/status-api-integration-guide.html</code> — AIP Status API outbound reporting</li>
+        <li><code>extraction_history.csv</code> — per-request extraction log</li>
+        <li><code>extraction_log.log</code> — application log file</li>
+      </ul>
+    </div>
+
+    <p style="color:var(--muted);font-size:0.85rem;margin-top:3rem">
+      LP-AI-SERVICES Benchmark Reference · Generated from codebase configuration · Open in any browser (File → Open).
+    </p>
+  </div>
+</body>
+</html>

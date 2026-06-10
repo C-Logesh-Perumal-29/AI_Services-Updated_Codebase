@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4 — Accuracy &amp; Methods — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html" class="active">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>Accuracy scoring &amp; method selection</h1>
+<p class="muted">Grounded in <code>utils/accuracy.py</code>, <code>services/extraction/pdf_extractor.py</code>, <code>docx_extractor.py</code>, and <code>processor.py</code>.</p>
+
+<h2>Native extraction score (four factors, clamped 80–100)</h2>
+<p><code>AccuracyCalculator.calculate_native_extraction_accuracy</code> returns <strong>0.0</strong> for empty input; otherwise combines:</p>
+<table>
+  <tr><th>Factor</th><th>Weight</th><th>Computation</th></tr>
+  <tr><td>Structure</td><td>30%</td><td>Share of non-empty lines × 100</td></tr>
+  <tr><td>Encoding / printability</td><td>25%</td><td>Ratio of printable-or-whitespace chars to all chars × 100</td></tr>
+  <tr><td>Word quality</td><td>25%</td><td>Among <code>\b\w+\b</code> tokens, fraction with length 2–20 × 100</td></tr>
+  <tr><td>Completeness</td><td>20%</td><td>Sentence markers (<code>[.!?]+</code>) vs words/15; capped at 100 before weighting</td></tr>
+</table>
+<p>The weighted sum is then clamped to <strong>[80.0, 100.0]</strong>. If no partial scores collected, fallback inner score <strong>85.0</strong> before clamp.</p>
+<div class="callout ok">Native PDF extraction uses this score directly. Hybrid modes blend it with AI confidences (below).</div>
+
+<h2>AI OCR parsing — JSON or <code>[CONFIDENCE: XX%]</code></h2>
+<p><code>parse_ai_response_with_confidence</code> tries, in order:</p>
+<ol>
+  <li><strong>JSON object:</strong> If trimmed text starts with <code>{</code>, parse JSON; read <code>text</code> and numeric <code>confidence</code> (defaults to <strong>90.0</strong> if missing).</li>
+  <li><strong>Marker regex:</strong> Pattern <code>[CONFIDENCE: &lt;number&gt;%]</code> (case-insensitive, optional <code>%</code>). Removes marker from returned text.</li>
+  <li><strong>Heuristic estimate:</strong> <code>estimate_ai_confidence</code> if neither worked.</li>
+</ol>
+
+<h2><code>estimate_ai_confidence</code> (no explicit model confidence)</h2>
+<p>Returns <strong>0.0</strong> for empty strings. Otherwise averages whichever indicators apply:</p>
+<ul>
+  <li><strong>Length bands:</strong> &gt;100 chars → 95; &gt;50 → 85; &gt;20 → 75; else 60.</li>
+  <li><strong>Word quality:</strong> Same valid-word-length ratio as native (0–100).</li>
+  <li><strong>Special characters:</strong> Count <code>[^\w\s]</code>; score <code>max(0, 100 - ratio×200)</code>.</li>
+</ul>
+<p>If no indicators list ends empty, fallback <strong>85.0</strong>.</p>
+
+<h2>PDF hybrid weighted accuracy (character ratio)</h2>
+<p>In <code>PDFExtractor.extract_page_level_hybrid</code>, after assembling per-page fragments:</p>
+<ul>
+  <li><code>native_weight = native_chars / total_chars</code>, <code>ai_weight = 1 - native_weight</code> (when total_chars &gt; 0).</li>
+  <li><code>native_accuracy = calculate_native_extraction_accuracy</code> over native-origin slices.</li>
+  <li><code>ai_accuracy = average(ai_confidences)</code> or 0 if none.</li>
+  <li><strong>weighted_accuracy = native_accuracy × native_weight + ai_accuracy × ai_weight</strong>.</li>
+</ul>
+
+<h2>DOCX hybrid — same weighting idea</h2>
+<p><code>DOCXExtractor.extract_native</code> tracks characters from paragraph/table native text vs full result including OCR’d images. Uses the identical weighted formula with native vs AI averages.</p>
+
+<h2>PDF route selection — page threshold &gt; 50 characters = native page</h2>
+<p>In <code>process_pdf_hybrid</code>, each sampled page’s Pdfium text strip length decides:</p>
+<ul>
+  <li><strong>Text page:</strong> <code>len(text.strip()) &gt; 50</code></li>
+  <li><strong>Image-like page:</strong> otherwise</li>
+</ul>
+<p>If all five samples are text pages → native extractor; all image-like → full AI path; mixed counts → page hybrid pipeline.</p>
+
+<div class="mermaid">
+flowchart TD
+  P[PDF first up to 5 pages sampled]
+  Q{Each page chars &gt; 50?}
+  TP[text_pages++]
+  IP[image_pages++]
+  P --> Q
+  Q -->|yes| TP
+  Q -->|no| IP
+  TP --> R{All 5 text?}
+  IP --> S{All 5 image-like?}
+  R -->|yes| N[Native path]
+  R -->|no| H[Hybrid if mixed]
+  S -->|yes| A[Full AI PDF path]
+  S -->|no| H
+</div>
+
+<div class="callout warn">Threshold <strong>50</strong> characters is strict: short headers or light native layers still classify the page as image-like for routing purposes.</div>
+
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>

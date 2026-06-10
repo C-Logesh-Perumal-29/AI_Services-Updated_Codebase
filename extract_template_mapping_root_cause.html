@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extract Template - Root Cause and Flow</title>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.45; margin: 24px; color: #1f2937; }
+    h1, h2, h3 { margin-top: 24px; }
+    .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 14px; margin: 12px 0; background: #f9fafb; }
+    .ok { color: #065f46; font-weight: 700; }
+    .warn { color: #92400e; font-weight: 700; }
+    .bad { color: #991b1b; font-weight: 700; }
+    code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; }
+    .flow li { margin: 8px 0; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #d1d5db; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f3f4f6; }
+    .diagram-wrap { overflow-x: auto; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; background: #ffffff; }
+    .muted { color: #4b5563; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Why Some Keys Were Empty in <code>/batch/extract-template</code></h1>
+
+  <h2>Executive Summary (for management)</h2>
+  <div class="card">
+    <ul>
+      <li>Document type detection was correct; failure was in value extraction JSON reliability.</li>
+      <li>Large model responses were truncated (<code>finish_reason=length</code>), causing JSON parse failures and empty mappings.</li>
+      <li>Fix added retry + key-batch fallback extraction, so mapping is now resilient to truncation.</li>
+      <li>API response contract remains stable; diagnostics are included in <code>message</code> when fallback is used.</li>
+      <li>Production risk is reduced significantly; remaining risk is manageable via monitoring and tuning.</li>
+    </ul>
+  </div>
+
+  <h2>0) Correct flow and exact failure point (plain language)</h2>
+  <div class="card">
+    <p><strong>Your understanding is correct.</strong> The system flow is:</p>
+    <ol>
+      <li>Process JOBID files and extract raw text.</li>
+      <li>Classify document type from raw text.</li>
+      <li>Load template keys for that document type.</li>
+      <li>Ask model to extract values for those keys.</li>
+      <li>Parse returned JSON.</li>
+      <li>Map parsed values into <code>documentIndices</code>.</li>
+    </ol>
+    <p>
+      <strong>Exact failure point:</strong> step 4/5 (model output + JSON parsing), not step 2/3.
+      In your logs, document type and key loading work, then output truncates (<code>finish_reason=length</code>) and JSON parsing fails.
+    </p>
+  </div>
+
+  <div class="card">
+    <strong>Short answer:</strong>
+    The core issue was <span class="warn">token/output truncation</span> from the LLM response.
+    That caused malformed JSON, so parsing failed, which then produced empty mapped values.
+    We added fallback logic that now recovers many keys even when the first response is truncated.
+  </div>
+
+  <h2>1) What exactly happened in your run</h2>
+  <ul>
+    <li>Document type detection worked and identified <code>fiserv_invoice</code>.</li>
+    <li>Structured extraction response was cut off (log had <code>finish_reason=length</code>).</li>
+    <li>JSON parse failed because the response ended mid-string.</li>
+    <li>System used key-batch fallback extraction and recovered values for many fields.</li>
+    <li>Some fields remain empty because they were not reliably extracted (or are truly missing/ambiguous in the text).</li>
+  </ul>
+
+  <h2>2) Is this token limit or mapping bug?</h2>
+  <div class="card">
+    <p><strong>Main cause:</strong> <span class="bad">token/output length truncation</span> from the model response.</p>
+    <p><strong>Not main cause:</strong> static index mapping bug. (Index ID mapping was also corrected, but that was not why values were empty.)</p>
+  </div>
+
+  <h2>3) End-to-end flow (simple)</h2>
+  <p class="muted">Visual path of normal flow and truncation recovery:</p>
+  <div class="diagram-wrap">
+    <svg width="1080" height="520" viewBox="0 0 1080 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Extract-template flow with truncation fallback">
+      <defs>
+        <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+          <path d="M0,0 L10,3 L0,6 Z" fill="#6b7280"></path>
+        </marker>
+      </defs>
+
+      <rect x="40" y="30" width="220" height="52" rx="8" fill="#f3f4f6" stroke="#9ca3af"></rect>
+      <text x="150" y="62" text-anchor="middle" font-size="14" fill="#111827">Request /batch/extract-template</text>
+
+      <rect x="320" y="30" width="220" height="52" rx="8" fill="#f3f4f6" stroke="#9ca3af"></rect>
+      <text x="430" y="62" text-anchor="middle" font-size="14" fill="#111827">OCR / Hybrid Text Extraction</text>
+
+      <rect x="600" y="30" width="220" height="52" rx="8" fill="#ecfeff" stroke="#0891b2"></rect>
+      <text x="710" y="62" text-anchor="middle" font-size="14" fill="#0f172a">Detect Document Type</text>
+
+      <rect x="840" y="30" width="200" height="52" rx="8" fill="#ecfeff" stroke="#0891b2"></rect>
+      <text x="940" y="62" text-anchor="middle" font-size="14" fill="#0f172a">Load Template Keys</text>
+
+      <line x1="260" y1="56" x2="320" y2="56" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+      <line x1="540" y1="56" x2="600" y2="56" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+      <line x1="820" y1="56" x2="840" y2="56" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <rect x="390" y="130" width="300" height="56" rx="8" fill="#eef2ff" stroke="#6366f1"></rect>
+      <text x="540" y="155" text-anchor="middle" font-size="14" fill="#1f2937">Structured Extraction (single JSON)</text>
+      <text x="540" y="173" text-anchor="middle" font-size="12" fill="#4b5563">ask model for all template keys</text>
+
+      <line x1="940" y1="82" x2="940" y2="104" stroke="#6b7280" stroke-width="2"></line>
+      <line x1="940" y1="104" x2="540" y2="104" stroke="#6b7280" stroke-width="2"></line>
+      <line x1="540" y1="104" x2="540" y2="130" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <polygon points="540,220 670,280 540,340 410,280" fill="#fff7ed" stroke="#f59e0b"></polygon>
+      <text x="540" y="278" text-anchor="middle" font-size="14" fill="#7c2d12">Valid JSON parsed?</text>
+
+      <line x1="540" y1="186" x2="540" y2="220" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <rect x="780" y="248" width="240" height="64" rx="8" fill="#dcfce7" stroke="#16a34a"></rect>
+      <text x="900" y="274" text-anchor="middle" font-size="14" fill="#14532d">Map values to documentIndices</text>
+      <text x="900" y="292" text-anchor="middle" font-size="12" fill="#166534">Normal success path</text>
+
+      <line x1="670" y1="280" x2="780" y2="280" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+      <text x="726" y="270" text-anchor="middle" font-size="12" fill="#166534">Yes</text>
+
+      <rect x="120" y="248" width="250" height="64" rx="8" fill="#fee2e2" stroke="#dc2626"></rect>
+      <text x="245" y="272" text-anchor="middle" font-size="14" fill="#7f1d1d">Truncated / invalid JSON</text>
+      <text x="245" y="292" text-anchor="middle" font-size="12" fill="#991b1b">finish_reason=length parse fails</text>
+
+      <line x1="410" y1="280" x2="370" y2="280" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+      <text x="392" y="270" text-anchor="middle" font-size="12" fill="#991b1b">No</text>
+
+      <rect x="100" y="360" width="290" height="64" rx="8" fill="#fffbeb" stroke="#f59e0b"></rect>
+      <text x="245" y="384" text-anchor="middle" font-size="14" fill="#78350f">Retry once (smaller chunk)</text>
+      <text x="245" y="402" text-anchor="middle" font-size="12" fill="#92400e">if still invalid -> fallback mode</text>
+
+      <line x1="245" y1="312" x2="245" y2="360" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <rect x="440" y="360" width="330" height="80" rx="8" fill="#eef2ff" stroke="#4f46e5"></rect>
+      <text x="605" y="384" text-anchor="middle" font-size="14" fill="#312e81">Key-Batch Fallback Extraction</text>
+      <text x="605" y="402" text-anchor="middle" font-size="12" fill="#3730a3">extract 4-6 keys per call, merge partials</text>
+      <text x="605" y="420" text-anchor="middle" font-size="12" fill="#3730a3">reduces response size and truncation risk</text>
+
+      <line x1="390" y1="392" x2="440" y2="392" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <rect x="810" y="360" width="240" height="80" rx="8" fill="#dcfce7" stroke="#16a34a"></rect>
+      <text x="930" y="385" text-anchor="middle" font-size="14" fill="#14532d">Map recovered values</text>
+      <text x="930" y="404" text-anchor="middle" font-size="12" fill="#166534">message includes fallback note</text>
+      <text x="930" y="422" text-anchor="middle" font-size="12" fill="#166534">required keys can still pass</text>
+
+      <line x1="770" y1="400" x2="810" y2="400" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+
+      <line x1="1020" y1="312" x2="1020" y2="334" stroke="#6b7280" stroke-width="2"></line>
+      <line x1="1020" y1="334" x2="930" y2="334" stroke="#6b7280" stroke-width="2"></line>
+      <line x1="930" y1="334" x2="930" y2="360" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"></line>
+    </svg>
+  </div>
+
+  <ol class="flow">
+    <li>OCR/hybrid extraction generates raw text from the PDF.</li>
+    <li>Document type is detected (<code>fiserv_invoice</code>).</li>
+    <li>Template keys are loaded for that doc type.</li>
+    <li>Structured extraction asks LLM for JSON containing all keys.</li>
+    <li>If JSON is truncated/invalid: retry once with reduced chunk.</li>
+    <li>If still invalid: run fallback in smaller key groups (batch extraction).</li>
+    <li>Merge extracted values and map them to <code>documentIndices</code>.</li>
+  </ol>
+
+  <h2>4) Example scenario from your case</h2>
+  <div class="card">
+    <p><strong>Input:</strong> Fiserv invoice with long detailed sections and line items.</p>
+    <p><strong>First structured call:</strong> returned partial JSON and got cut near address lines.</p>
+    <p><strong>Failure:</strong> parser error (unterminated string).</p>
+    <p><strong>Recovery:</strong> fallback extracted small key groups; key required fields passed validation.</p>
+    <p><strong>Output:</strong> critical fields mapped (invoice number, date, totals, bill/remit), while some optional/line-item keys still blank.</p>
+  </div>
+
+  <h2>5) Why a few keys can still be blank</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Reason</th>
+        <th>What it means</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Field absent in source</td>
+        <td>Invoice may not explicitly provide a value (e.g., <code>order_number</code>, <code>po_number</code>).</td>
+      </tr>
+      <tr>
+        <td>Extraction ambiguity</td>
+        <td>Model cannot confidently map a value to that exact key from noisy/complex text.</td>
+      </tr>
+      <tr>
+        <td>Batch segment failure</td>
+        <td>One fallback key group may still truncate/fail parse, leaving its keys empty.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>6) What impacts production if not handled</h2>
+  <ul>
+    <li>Silent empty mappings even when doc type is correct.</li>
+    <li>Downstream indexing/search workflows miss expected values.</li>
+    <li>False confidence if only <code>success=true</code> is checked.</li>
+  </ul>
+
+  <h2>7) What is now improved</h2>
+  <ul>
+    <li class="ok">JSON normalization + balanced extraction + repair attempts.</li>
+    <li class="ok">Truncation-aware retry with reduced chunk size.</li>
+    <li class="ok">Key-batch structured fallback to recover values when full payload fails.</li>
+    <li class="ok">Failure detail moved into <code>message</code> (no extra response fields).</li>
+  </ul>
+
+  <h2>8) How this issue was resolved</h2>
+  <div class="card">
+    <p><strong>What was changed in logic:</strong></p>
+    <ol>
+      <li>Added robust JSON normalization and parsing helpers (strip fences, find balanced JSON, light repair).</li>
+      <li>Added truncation-aware retry when model returns <code>finish_reason=length</code>.</li>
+      <li>Added token-budget-based chunk control before extraction calls.</li>
+      <li>
+        Added structured fallback mode: if full JSON extraction fails, extract in small key batches (for example 6 keys at a time),
+        then merge partial results.
+      </li>
+      <li>Removed extra response diagnostics fields and moved failure note into <code>message</code>.</li>
+    </ol>
+  </div>
+
+  <h2>8.1) Latest token settings (implemented)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Extraction Stage</th>
+        <th>Old max_tokens</th>
+        <th>New max_tokens</th>
+        <th>Why changed</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Structured extraction (full keys)</td>
+        <td>2000</td>
+        <td>3200</td>
+        <td>Reduce truncation in large template JSON output.</td>
+      </tr>
+      <tr>
+        <td>Dynamic extraction fallback</td>
+        <td>3000</td>
+        <td>4200</td>
+        <td>Improve chance of complete JSON for broad key-value extraction.</td>
+      </tr>
+      <tr>
+        <td>Structured key-batch fallback</td>
+        <td>900</td>
+        <td>1400</td>
+        <td>Allow more complete output per key-batch call.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>8.2) How key-batch fallback works (detailed)</h2>
+  <div class="card">
+    <p><strong>Trigger condition:</strong> fallback starts only when full structured extraction returns all-null after parse failures.</p>
+    <p><strong>Internal logic:</strong></p>
+    <ol>
+      <li>Take full template key list (example: 22 keys).</li>
+      <li>Split keys into small groups (batch size currently 6).</li>
+      <li>For each group, ask the model to return <strong>only that group</strong> as JSON.</li>
+      <li>Each group call has its own truncation retry.</li>
+      <li>Parse each batch JSON and normalize key names.</li>
+      <li>Merge non-null values from all successful batches into final structured data.</li>
+      <li>Any failed batch contributes nulls for its keys; other successful batches are preserved.</li>
+    </ol>
+    <p><strong>Why this helps:</strong> one large 22-key JSON is heavy and truncates easily; 6-key JSON is smaller and more likely to complete.</p>
+  </div>
+
+  <div class="card">
+<pre>
+Example: 22 keys, batch_size=6
+
+Batch-1: keys 1..6   -> parsed OK
+Batch-2: keys 7..12  -> parsed OK
+Batch-3: keys 13..18 -> truncated + parse fail
+Batch-4: keys 19..22 -> parsed OK
+
+Final merge:
+- keep values from Batch-1,2,4
+- Batch-3 keys stay null/empty
+
+Result:
+- partial but useful mapping (not all-empty)
+</pre>
+  </div>
+
+  <h2>9) Does this affect the rest of the process?</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Area</th>
+        <th>Impact</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>OCR extraction</td>
+        <td>No functional change.</td>
+      </tr>
+      <tr>
+        <td>Doc type classification</td>
+        <td>No functional change; same behavior.</td>
+      </tr>
+      <tr>
+        <td>Template key loading</td>
+        <td>No functional change; same key source.</td>
+      </tr>
+      <tr>
+        <td>Mapping reliability</td>
+        <td>Improved; no longer all-or-nothing when one large JSON response truncates.</td>
+      </tr>
+      <tr>
+        <td>Latency</td>
+        <td>May increase when fallback triggers (extra model calls), but accuracy/coverage is better.</td>
+      </tr>
+      <tr>
+        <td>API response shape</td>
+        <td>Kept stable as requested (no extra diagnostic fields).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>10) Complete end-to-end example (textual diagram)</h2>
+  <div class="card">
+<pre>
+Use case: JOBID = 1-22-2026FISV, domain = Faz-Docs
+
+[1] Input files
+    -> 1-22-2026FISV.pdf
+
+[2] OCR/Hybrid extraction
+    -> raw_text (about 16k+ chars)
+
+[3] Classification
+    -> document_type = fiserv_invoice
+
+[4] Template load
+    -> fetch fiserv_invoice keys (22 keys)
+
+[5] Structured extraction (full JSON attempt)
+    -> model returns truncated output (finish_reason=length)
+    -> JSON parse error
+
+[6] Retry (smaller chunk)
+    -> still truncated / invalid JSON for this case
+
+[7] Structured fallback (key batches)
+    -> batch1 keys parsed OK
+    -> batch2 keys parsed OK
+    -> batch3 may fail
+    -> batch4 keys parsed OK
+    -> merge recovered values
+
+[8] Mapping
+    -> map available values to matching key index IDs
+    -> missing/unclear fields remain empty
+
+[9] Response
+    -> same API schema
+    -> values populated for recoverable keys
+    -> message includes fallback note when used
+</pre>
+  </div>
+
+  <h2>11) Production readiness guidance</h2>
+  <div class="card">
+    <p><strong>Status:</strong> logic is now significantly safer for production than the previous all-or-empty behavior.</p>
+    <p><strong>Why:</strong> truncation is handled with retry + fallback extraction, and output schema remains stable.</p>
+    <p><strong>Still important for production operations:</strong></p>
+    <ul>
+      <li>Track fallback frequency and parse error rate in logs/monitoring.</li>
+      <li>Set timeouts/SLA expecting occasional extra calls during fallback.</li>
+      <li>Tune key-batch size and output token budget per template complexity.</li>
+      <li>Keep validation rules for required fields (already in place) to protect downstream indexing.</li>
+    </ul>
+    <p><strong>Current status:</strong> implemented logic is correct for production use and significantly more robust than old all-empty behavior.</p>
+  </div>
+
+  <h2>11.1) Final Yes/No Verdict</h2>
+  <div class="card">
+    <p><strong>Verdict: YES</strong></p>
+    <p><strong>Reason:</strong> updated logic is compatible with existing flow, keeps API contract stable, and improves mapping reliability with retry + key-batch fallback.</p>
+    <p><strong>Operational caution:</strong> continue monitoring fallback rate, parse errors, and latency; tune token and batch settings if document mix changes.</p>
+  </div>
+
+  <h2>12) Quick interpretation rule for future runs</h2>
+  <div class="card">
+    If logs show <code>finish_reason=length</code> + JSON parse errors, treat it as an
+    <strong>output truncation reliability issue</strong> first, then verify fallback recovery.
+  </div>
+</body>
+</html>

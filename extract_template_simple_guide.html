@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Guide - Why Mapping Was Empty</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; line-height: 1.5; color: #1f2937; }
+    h1, h2 { margin-top: 24px; }
+    .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; background: #f9fafb; margin: 12px 0; }
+    .ok { color: #065f46; font-weight: 700; }
+    .warn { color: #92400e; font-weight: 700; }
+    .bad { color: #991b1b; font-weight: 700; }
+    code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; }
+    pre { background: #111827; color: #f9fafb; padding: 12px; border-radius: 8px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+    th, td { border: 1px solid #d1d5db; padding: 8px; text-align: left; }
+    th { background: #f3f4f6; }
+    .anim-wrap { border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; background: #fff; margin-top: 10px; }
+    .anim-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+    .node {
+      border: 1px solid #9ca3af;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f9fafb;
+      min-width: 130px;
+      text-align: center;
+      font-size: 13px;
+      opacity: 0.35;
+      transform: translateY(6px);
+      animation: pulse 8s infinite;
+    }
+    .node.g1 { animation-delay: 0s; }
+    .node.g2 { animation-delay: 1s; }
+    .node.g3 { animation-delay: 2s; }
+    .node.g4 { animation-delay: 3s; }
+    .node.merge { animation-delay: 4.2s; }
+    .node.map { animation-delay: 5.4s; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; transform: translateY(6px); }
+      10%, 30% { opacity: 1; transform: translateY(0); box-shadow: 0 0 0 2px #bfdbfe inset; }
+      40% { opacity: 0.65; transform: translateY(0); }
+    }
+    .legend { font-size: 13px; color: #4b5563; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Simple Guide: Why Some Template Keys Were Empty</h1>
+
+  <div class="box">
+    <strong>One-line answer:</strong>
+    Classification was correct, but the model response got cut because it was too long.
+    When JSON breaks, mapping fails for some keys.
+  </div>
+
+  <h2>1) Your understanding is correct</h2>
+  <p>You said:</p>
+  <ol>
+    <li>Process files in JOBID</li>
+    <li>Extract text</li>
+    <li>Find document type</li>
+    <li>Load keys for that document type</li>
+    <li>Map values to keys</li>
+  </ol>
+  <p><strong>Yes. This is correct.</strong></p>
+
+  <h2>2) Where the problem happened</h2>
+  <div class="box">
+    <p>The issue happened in step 5 (value extraction + JSON parsing), not in classification.</p>
+    <ul>
+      <li>Doc type found: <code>fiserv_invoice</code></li>
+      <li>Keys loaded: 22 keys</li>
+      <li>Model output got cut: <code>finish_reason=length</code></li>
+      <li>Cut JSON cannot be parsed</li>
+      <li>Some key values became empty</li>
+    </ul>
+  </div>
+
+  <h2>3) Easy real-life example</h2>
+  <div class="box">
+    <p>Imagine your teacher asks for a full essay in one message.</p>
+    <p>But your phone allows only 1 page. The message gets cut in middle.</p>
+    <p>Now the receiver gets broken text and cannot understand full answer.</p>
+    <p>Same here: model tried to send big JSON, but response cut in middle.</p>
+  </div>
+
+  <h2>4) What we changed to fix it</h2>
+  <ul>
+    <li class="ok">Retry once when response is cut (<code>finish_reason=length</code>).</li>
+    <li class="ok">If still broken, ask in smaller groups of keys (batch mode).</li>
+    <li class="ok">Merge all partial answers into one final mapping.</li>
+    <li class="ok">Keep API response shape clean (extra debug fields removed).</li>
+    <li class="ok">Put fallback info in <code>message</code>.</li>
+  </ul>
+
+  <h2>4.1) Latest token values now in code</h2>
+  <table>
+    <thead>
+      <tr><th>Stage</th><th>Before</th><th>Now</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Structured extraction</td><td>2000</td><td>3200</td></tr>
+      <tr><td>Dynamic extraction</td><td>3000</td><td>4200</td></tr>
+      <tr><td>Key-batch fallback</td><td>900</td><td>1400</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4.2) Fallback batch keys - simple explanation</h2>
+  <div class="box">
+    <p>When one big JSON answer fails, system does not stop.</p>
+    <p>It breaks keys into small groups and asks model group by group.</p>
+<pre>
+22 keys total
+-> Group 1: 6 keys
+-> Group 2: 6 keys
+-> Group 3: 6 keys
+-> Group 4: 4 keys
+
+Each group gives smaller JSON (easy to finish).
+Then system joins all group outputs into one final result.
+</pre>
+    <p>If one group fails, only that group's keys may be empty. Other groups still map correctly.</p>
+    <p><strong>So fallback prevents all-or-nothing failure.</strong></p>
+
+    <div class="anim-wrap">
+      <strong>Visual animation (batch by batch):</strong>
+      <div class="anim-row">
+        <div class="node g1">Group 1<br>Keys 1-6</div>
+        <div class="node g2">Group 2<br>Keys 7-12</div>
+        <div class="node g3">Group 3<br>Keys 13-18</div>
+        <div class="node g4">Group 4<br>Keys 19-22</div>
+      </div>
+      <div class="anim-row">
+        <div class="node merge">Merge all groups</div>
+        <div class="node map">Map to final keys</div>
+      </div>
+      <div class="legend">
+        Boxes glow one by one to show sequence: group extraction -> merge -> final mapping.
+      </div>
+    </div>
+  </div>
+
+  <h2>5) Why some keys can still be empty</h2>
+  <table>
+    <thead>
+      <tr><th>Reason</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Value not present in document</td>
+        <td>The invoice may not contain that field at all.</td>
+      </tr>
+      <tr>
+        <td>Value unclear/ambiguous</td>
+        <td>Model cannot confidently map it to one exact key.</td>
+      </tr>
+      <tr>
+        <td>One fallback batch failed</td>
+        <td>Even a small group can sometimes still fail.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>6) Proposed system flow (simple and production-friendly)</h2>
+  <pre>
+Input PDF
+   |
+   v
+Extract raw text (OCR / Hybrid)
+   |
+   v
+Detect document type (example: fiserv_invoice)
+   |
+   v
+Load keys for this doc type (22 keys)
+   |
+   v
+Try full structured extraction (all keys at once)
+   |
+   +-- if valid JSON --> map values --> response
+   |
+   +-- if cut/broken JSON:
+           retry once with smaller chunk
+             |
+             +-- if still broken:
+                    key-batch extraction (small key groups)
+                    merge partial values
+                    map values
+                    response with clear message
+  </pre>
+
+  <h2>7) Full end-to-end example (your case)</h2>
+  <div class="box">
+    <ol>
+      <li>File processed: <code>1-22-2026FISV.pdf</code></li>
+      <li>Doc type detected: <code>fiserv_invoice</code></li>
+      <li>Template keys loaded: 22</li>
+      <li>First structured response got cut (<code>finish_reason=length</code>)</li>
+      <li>Retry also had parse issues</li>
+      <li>Fallback key-batch extraction recovered many fields</li>
+      <li>Final output had mapped values for important keys (invoice number, date, totals, addresses)</li>
+      <li>Some optional fields remained empty</li>
+    </ol>
+  </div>
+
+  <h2>8) Is this production ready now?</h2>
+  <div class="box">
+    <p><strong>Much better than before:</strong> yes, it is production-friendly now because it does not fail all keys when one big JSON breaks.</p>
+    <p><strong>Still recommended:</strong></p>
+    <ul>
+      <li>Monitor how often fallback is triggered.</li>
+      <li>Monitor parse failures and latency.</li>
+      <li>Tune key-batch size and output token settings per document type.</li>
+    </ul>
+    <p><strong>Simple conclusion:</strong> classification and key loading are working; main risk was long JSON output. The new logic handles this much better.</p>
+  </div>
+
+  <h2>8.1) Final Yes/No Verdict</h2>
+  <div class="box">
+    <p><strong>Verdict: YES</strong></p>
+    <p><strong>Reason:</strong> no flow conflict, no schema break, fallback prevents all-empty mapping, and required key validation remains active.</p>
+    <p><strong>Note:</strong> keep monitoring truncation frequency, parse failures, and latency for ongoing production tuning.</p>
+  </div>
+
+  <h2>9) Quick memory line</h2>
+  <div class="box">
+    <strong>Classification was right. Key loading was right. JSON output got cut. Fallback recovered mapping.</strong>
+  </div>
+</body>
+</html>

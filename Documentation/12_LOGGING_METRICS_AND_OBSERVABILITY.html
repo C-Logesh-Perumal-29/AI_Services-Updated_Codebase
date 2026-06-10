@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12 — Logging, Metrics &amp; Observability — AIP Documentation</title>
+  <link rel="stylesheet" href="doc_styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <strong>AIP / CV_Insight Docs</strong>
+  <h2>Index</h2>
+  <a href="0_INDEX_AND_NAVIGATION.html">0 — Index</a>
+  <h2>Guides</h2>
+  <a href="1_AI_OCR_SERVICES_USECASE.html">1 — Use cases</a>
+  <a href="2_ARCHITECTURE_AND_SYSTEM_OVERVIEW.html">2 — Architecture</a>
+  <a href="3_EXTRACTION_PIPELINE_OCR_AND_HYBRID.html">3 — OCR pipeline</a>
+  <a href="4_ACCURACY_SCORING_AND_METHOD_SELECTION.html">4 — Accuracy &amp; methods</a>
+  <a href="5_SINGLE_FILE_API_REFERENCE.html">5 — Single-file API</a>
+  <a href="6_BATCH_PROCESSING_API_REFERENCE.html">6 — Batch API</a>
+  <a href="7_TEMPLATE_METADATA_AND_AUTHENTICATION.html">7 — Templates &amp; auth</a>
+  <a href="8_CONFIGURATION_ENVIRONMENT_AND_LIMITS.html">8 — Config &amp; limits</a>
+  <a href="9_VALIDATIONS_FOLDER_STRUCTURE_AND_PATHS.html">9 — Paths &amp; validation</a>
+  <a href="10_UTILITIES_TOKENS_COMPRESSION_AND_DOCX.html">10 — Utilities</a>
+  <a href="11_LIBRARIES_LICENSING_AND_DEPENDENCIES.html">11 — Libraries &amp; license</a>
+  <a href="12_LOGGING_METRICS_AND_OBSERVABILITY.html" class="active">12 — Logs &amp; metrics</a>
+  <a href="13_PRODUCTION_READINESS_SUMMARY.html">13 — Production readiness</a>
+  <a href="14_STATUS_API_FUNCTIONALITY.html">14 — Status API</a>
+</nav>
+<main class="content">
+<h1>12 — Logging, metrics, and observability</h1>
+
+<h2>Application logging (<code>utils/logging_utils.py</code>)</h2>
+<p><code>setup_logging()</code> (also exposed as module-level convenience) configures the root logger with:</p>
+<ul>
+  <li><strong>Level:</strong> From <code>LOG_LEVEL</code> in <code>.env</code> (workspace: <code>INFO</code>).</li>
+  <li><strong>File:</strong> <code>LOG_FILE=extraction_log.log</code> (project root, per workspace <code>.env</code>).</li>
+  <li><strong>Format:</strong> <code>%(asctime)s - %(levelname)s - %(name)s - %(message)s</code>.</li>
+  <li><strong>Handlers:</strong> A <code>FileHandler</code> appending to <code>LOG_FILE</code> (UTF-8), and a <code>StreamHandler</code> for the console. Python 3.8+ uses <code>force=True</code> on <code>basicConfig</code> to allow reconfiguration.</li>
+</ul>
+<p>Startup writes banner lines to the log indicating logging initialization.</p>
+
+<h2>Extraction audit CSV</h2>
+<p><code>LoggingManager.CSV_FILE</code> is the relative filename <code>extraction_history.csv</code> (written in the process working directory unless paths change). <code>log_extraction_details(...)</code> appends one row per completed extraction (or failure path that still calls the helper) with a fixed column order.</p>
+
+<h3>Columns written by <code>save_to_csv</code> / <code>log_extraction_details</code></h3>
+<p>Exact <code>fieldnames</code> order in code:</p>
+<ol>
+  <li><code>timestamp</code> — ISO format from <code>datetime.datetime.now().isoformat()</code></li>
+  <li><code>filename</code></li>
+  <li><code>method</code> — e.g. hybrid method label or “AI OCR”</li>
+  <li><code>endpoint</code> — e.g. <code>/extract-text</code>, or <code>N/A</code></li>
+  <li><code>extraction_time_taken</code> — string like <code>12.34s</code></li>
+  <li><code>total_time_taken</code> — string like <code>45.67s</code></li>
+  <li><code>document_type</code></li>
+  <li><code>document_type_detection_time_taken</code> — string seconds</li>
+  <li><code>mapping_time_taken</code> — derived as <code>max(0, total - extraction - detection - summary)</code></li>
+  <li><code>summary_time_taken</code> — string seconds</li>
+  <li><code>extraction_accuracy</code> — string like <code>87.5%</code></li>
+  <li><code>document_type_detection_confidence</code> — string percent or <code>N/A</code></li>
+  <li><code>total_words</code> — integer</li>
+  <li><code>total_characters</code> — integer</li>
+  <li><code>error_message</code> — text or <code>N/A</code></li>
+</ol>
+<p>Each call also emits a multi-line human-readable block to the logger (INFO on success, ERROR when <code>error_message</code> is set).</p>
+
+<h2>GET <code>/metrics</code> (<code>api/endpoints.py</code>)</h2>
+<p>The endpoint resolves <code>extraction_history.csv</code> under the <strong>project root</strong> (parent of the <code>api</code> package): <code>os.path.join(project_root, 'extraction_history.csv')</code>. If the file does not exist, it returns JSON <code>{"message": "No extraction history available", "total_extractions": 0}</code>. Read permission errors and malformed CSV raise HTTP 500 with explicit detail strings.</p>
+<p>When the file loads successfully, <code>_sync_compute_metrics</code> (run in a thread pool from the async handler) aggregates:</p>
+<ul>
+  <li><code>total_extractions</code> — row count</li>
+  <li><code>successful_extractions</code> / <code>failed_extractions</code> — failed rows are those with a non-<code>N/A</code> <code>error_message</code></li>
+  <li><code>success_rate</code> — percentage string</li>
+  <li><code>average_accuracy</code> — mean of numeric <code>extraction_accuracy</code> (or legacy <code>accuracy_score</code>) fields</li>
+  <li><code>average_time</code> — mean of <code>total_time_taken</code> (or legacy <code>time_taken</code>), stripping the trailing <code>s</code></li>
+  <li><code>average_words_per_extraction</code>, <code>average_characters_per_extraction</code></li>
+  <li><code>total_words_extracted</code>, <code>total_characters_extracted</code></li>
+  <li><code>extraction_methods</code> — map of <code>method</code> value to occurrence count</li>
+  <li><code>document_types</code> — map of <code>document_type</code> (excluding bare <code>N/A</code>) to count</li>
+  <li><code>latest_extraction</code> — <code>timestamp</code> field from the last row</li>
+</ul>
+
+<div class="mermaid">
+flowchart LR
+  REQ[HTTP handlers] --> LOG[log_extraction_details]
+  LOG --> F[LOG_FILE text]
+  LOG --> CSV[extraction_history.csv]
+  CSV --> MET[GET /metrics]
+  MET --> AGG[Aggregates JSON]
+</div>
+
+<div class="callout ok">
+  <strong>Gap to watch:</strong> CSV rows are written relative to the current working directory while metrics read from project root — ensure the process CWD matches where you expect the history file, or align paths in a future hardening pass.
+</div>
+</main>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script>
+  <script src="doc_ui.js"></script>
+</body>
+</html>
